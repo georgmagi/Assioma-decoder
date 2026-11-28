@@ -33,10 +33,20 @@ const rbF = (v, d = 0) => v == null || Number.isNaN(v) ? "--" : (+v).toFixed(d);
 
 // the design is a preference (bottom bar): B or the classic screen
 function rbOn() { return RB.design === "b"; }
-function rbShowDesign() { for (const b of $("designs").querySelectorAll("button")) b.classList.toggle("on", b.dataset.design === RB.design); }
-for (const b of $("designs").querySelectorAll("button")) {
+// design B brings its own palette for the canvas charts (PALETTES.b) and zone colours; Classic gets
+// back the theme you chose (dark or LCD)
+function rbTheme() {
+  const want = rbOn() ? "b" : (RB.classicTheme || "dark");
+  if (THEME !== "b" && !rbOn()) return;
+  if (THEME === want) return;
+  if (want === "b") RB.classicTheme = THEME;
+  setTheme(want, false);
+  ZONES.forEach((z, i) => { z[2] = ZONE_COLOURS[want === "b" ? "b" : "classic"][i]; });
+}
+function rbShowDesign() { for (const b of document.querySelectorAll(".designs button")) b.classList.toggle("on", b.dataset.design === RB.design); }
+for (const b of document.querySelectorAll(".designs button")) {
   b.addEventListener("click", () => {
-    b.blur(); RB.design = b.dataset.design; savePref("design", RB.design); rbShowDesign();
+    b.blur(); RB.design = b.dataset.design; savePref("design", RB.design); rbShowDesign(); rbTheme();
     if (S.snap) apply(S.snap);
   });
 }
@@ -49,7 +59,8 @@ function rbSyncPrefs(p) {
   RB.synced = true;
   if (p.design === "b" || p.design === "classic") RB.design = p.design;
   if ([300, 1800, 0].includes(p.span)) RB.span = p.span;
-  rbShowDesign(); rbSpanButtons();
+  RB.classicTheme = p.theme === "lcd" ? "lcd" : "dark";
+  rbShowDesign(); rbSpanButtons(); rbTheme();
 }
 for (const [id, name, arg] of [["rb-down", "wo_nudge", -1], ["rb-up", "wo_nudge", 1], ["rb-erg", "wo_erg"], ["rb-match", "wo_match"], ["rb-ceil", "wo_ceiling"], ["rb-skip", "wo_skip"]])
   $(id).addEventListener("click", (e) => { e.currentTarget.blur(); act(name, arg); });

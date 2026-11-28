@@ -1777,6 +1777,7 @@ def main() -> None:
     ap.add_argument("--date", help="date of an nRF log (YYYY-MM-DD)")
     ap.add_argument("--speed", type=float, default=1.0, help="replay speed")
     ap.add_argument("--skip", type=float, default=0, help="replay: start this many minutes into the log")
+    ap.add_argument("--settings", metavar="PATH", help="test: this settings.json (plan, morning, watch files next to it) instead of yours")
     ap.add_argument("--browser", action="store_true", help="open in the default browser instead of a window")
     ap.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)      # tests: serve only
     args = ap.parse_args()
@@ -1784,8 +1785,8 @@ def main() -> None:
         return
 
     # settings live in settings.json next to the app; a replay (a test) never changes them
-    settings_path = None if args.replay else SETTINGS_FILE
-    settings = load_settings(SETTINGS_FILE)
+    settings_path = args.settings or (None if args.replay else SETTINGS_FILE)
+    settings = load_settings(args.settings or SETTINGS_FILE)
     if args.ftp is not None:
         settings["ftp"] = args.ftp
     if args.hr:

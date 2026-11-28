@@ -12,8 +12,8 @@ body.design-b {
   --rb-pw: #7aaeff; --rb-hr: #ff5240; --rb-a1: #c7a4ff; --rb-cad: #e6c46a; --rb-sig: #ff3d1f; --rb-ok: #8fd6a6;
   --rb-sans: "Geist", "IBM Plex Sans", sans-serif; --rb-mono: "Geist Mono", "IBM Plex Mono", monospace;
   background: radial-gradient(120% 80% at 50% 0%, #121210 0%, #0b0b0a 55%, #080807 100%);
-  padding: 0 24px; gap: 0;
 }
+body.ride-b { padding: 0 24px; gap: 0; }
 .screen.rideb { position: relative; min-height: 0; color: var(--rb-ink); font: 400 12px/1.35 var(--rb-sans); }
 .rb-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, 1fr); pointer-events: none; }
 .rb-grid i { border-left: 1px solid #141412; } .rb-grid i:last-child { border-right: 1px solid #141412; }
@@ -87,14 +87,14 @@ body.design-b {
 .rb-ride .v { font: 500 20px/1.15 var(--rb-sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .rb-ride .v small { font: 400 10px var(--rb-mono); color: var(--rb-dim); margin-left: 3px; }
 /* the app's bottom bar, in B's type */
-body.design-b .bar { border-top: 1px solid var(--rb-line); font-family: var(--rb-mono); min-height: 40px; padding: 0 14px; }
-body.design-b .bar .sensors { font-size: 10.5px; }
-body.design-b .bar .seg, body.design-b .bar .btn { border-radius: 0; }
-body.design-b .bar .seg.layouts { display: none; }
+body.ride-b .bar { border-top: 1px solid var(--rb-line); font-family: var(--rb-mono); min-height: 40px; padding: 0 14px; }
+body.ride-b .bar .sensors { font-size: 10.5px; }
+body.ride-b .bar .seg, body.ride-b .bar .btn { border-radius: 0; }
+body.ride-b .bar .seg.layouts { display: none; }
 /* short windows: the bar on one line, the pedal circles only when there's room for them (ride_b.js) */
-body.design-b .bar { flex-wrap: nowrap; gap: 16px; }
-body.design-b .bar .sensors { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; gap: 16px; }
-body.design-b .bar .ride-ctl { flex: none; }
+body.ride-b .bar { flex-wrap: nowrap; gap: 16px; }
+body.ride-b .bar .sensors { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; gap: 16px; }
+body.ride-b .bar .ride-ctl { flex: none; }
 .rb-crank.off { display: none; }
 .rb-ft.flat { grid-template-rows: auto; align-content: start; }
 @media (max-height: 760px) {

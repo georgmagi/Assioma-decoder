@@ -13,10 +13,11 @@
 <link rel="stylesheet" href="vendor/uPlot.min.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="ride_b.css">
+<link rel="stylesheet" href="design_b.css">
 </head>
 <body>
 <nav class="topnav" id="topnav" hidden>
-  <span class="brand">Assioma</span>
+  <span class="brand"><span>Assioma</span></span>
   <div class="tabs" role="tablist">
     <button data-page="home" role="tab">Home</button>
     <button data-page="plan" role="tab">Plan</button>
@@ -25,6 +26,7 @@
   </div>
   <div class="nav-go">
     <div class="seg themes" role="group" aria-label="Theme"><button data-theme="dark">Dark</button><button data-theme="lcd">LCD</button></div>
+    <div class="seg designs" role="group" aria-label="Design" title="The app's look"><button data-design="b">B</button><button data-design="classic">Classic</button></div>
     <button class="nav-wo" id="nav-wo" title="Change the workout"></button>
     <button class="btn primary" id="b-start">Start ride</button>
   </div>
@@ -139,6 +141,51 @@
       </form>
       <p class="hint" id="sync-msg" hidden></p>
     </section>
+  </div>
+</div>
+
+<!-- Home, design B: home_b.js / design_b.css -->
+<div class="screen homeb" id="scr-homeb" hidden>
+  <div class="rb-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="hb-sheet">
+    <div class="rb-sec rb-cm c1" style="grid-column:1/6">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">01</span><b>TODAY</b><span id="hb-tday"></span></span><span class="hb-aside" id="hb-date"></span></div>
+      <div class="hb-verdict"><div class="hb-word" id="hb-word">--</div><div class="hb-why" id="hb-why"></div></div>
+      <div class="hb-scales" id="hb-scales"></div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:6/10">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">02</span><b>NIGHTS</b><span>28 · watch</span></span><span class="hb-aside" id="hb-n-aside"></span></div>
+      <div class="hb-fig" id="hb-nights"></div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:10/13">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">03</span><b>PLAN</b><span>7 days</span></span><span class="hb-aside" id="hb-p-aside"></span></div>
+      <div class="hb-plan" id="hb-plan"></div>
+    </div>
+    <div class="rb-sec rb-cm c1" style="grid-column:1/9">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">04</span><b>LOAD</b><span>8 weeks · fitness · fatigue · form</span></span><span class="hb-aside" id="hb-l-aside"></span></div>
+      <div class="hb-fig" id="hb-load"></div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:9/13">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">05</span><b>7 DAYS</b><span>time by power zone</span></span><span class="hb-aside" id="hb-w-aside"></span></div>
+      <div class="hb-fig" id="hb-week"></div>
+    </div>
+    <div class="rb-sec rb-cm c1 hb-click" style="grid-column:1/5" id="hb-last-sec">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">06</span><b>LAST RIDE</b><span id="hb-r-when"></span></span></div>
+      <div class="hb-fig" id="hb-last"></div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:5/9">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">07</span><b>FTP</b><span>against the goal</span></span><span class="hb-aside" id="hb-g-aside"></span></div>
+      <div class="hb-fig" id="hb-goal"></div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:9/13">
+      <div class="hb-hdr"><span class="rb-tag"><span class="n">08</span><b>AEROBIC</b><span>Z2 · W per beat</span></span><span class="hb-aside" id="hb-e-aside"></span></div>
+      <div class="hb-fig" id="hb-eff"></div>
+    </div>
+    <div class="hb-foot" id="hb-foot"></div>
+  </div>
+  <div class="hb-setup" id="hb-setup" hidden>
+    <div class="hb-setup-head"><span class="rb-tag"><span class="n">09</span><b>SETUP</b><span>connections · morning check · your numbers</span></span><button class="hb-x" id="hb-setup-x" title="Close (Esc)">close ✕</button></div>
+    <div class="hb-setup-in" id="hb-setup-in"></div>
   </div>
 </div>
 
@@ -658,5 +705,6 @@
 <script src="progress.js"></script>
 <script src="plan.js"></script>
 <script src="ride_b.js"></script>
+<script src="home_b.js"></script>
 </body>
 </html>

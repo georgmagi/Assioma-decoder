@@ -17,8 +17,14 @@ const PALETTES = {
   lcd: { bg: "#383b3e", panel: "#a9b49f", grid: "#98a48e", fg: INK, dim: "#3f463a", faint: "#76806e",
          power: INK, hr: INK, hrDim: "#8e9985", z2: "#9ca991", a1: INK, rr: INK,
          good: INK, warn: INK, bad: INK },
+  // design B (ride_b.js): warm near-black, off-white ink, the same signal colours as its own screens
+  b: { bg: "#0b0b0a", panel: "#0f0f0e", grid: "#1c1b19", fg: "#ebe8e1", dim: "#8b877e", faint: "#55524c",
+       power: "#7aaeff", hr: "#ff5240", hrDim: "#3a1d18", z2: "#121a20", a1: "#c7a4ff", rr: "#8fd6a6",
+       good: "#8fd6a6", warn: "#e6c46a", bad: "#ff5240" },
 };
-let THEME = PALETTES[store.get("theme", "dark")] ? store.get("theme", "dark") : "dark";
+const ZONE_COLOURS = { classic: ["#9aa3ad", "#5b9dff", "#3ddc97", "#ffd166", "#ff9f43", "#ff5c5c"],
+                       b: ["#8b877e", "#7aaeff", "#8fd6a6", "#e6c46a", "#ff8a3d", "#ff5240"] };
+let THEME = PALETTES[store.get("theme", "dark")] && store.get("theme", "dark") !== "b" ? store.get("theme", "dark") : "dark";
 const C = { ...PALETTES[THEME] };
 document.documentElement.dataset.theme = THEME;
 const ZONES = [[0.55, "Z1", "#9aa3ad"], [0.75, "Z2", "#5b9dff"], [0.90, "Z3", "#3ddc97"],
@@ -870,10 +876,15 @@ showLayoutChoice();
 // one screen at a time: home, ride or summary (the Python side decides)
 function showScreen(name) {
   for (const n of ["home", "plan", "workouts", "stats", "preride", "ride", "summary"]) $("scr-" + n).hidden = n !== name;
-  const designB = name === "ride" && typeof rbOn === "function" && rbOn() && !S.snap?.pacing;   // ride_b.js
-  $("scr-rideb").hidden = !designB;
-  if (designB) $("scr-ride").hidden = true;
+  // design B (ride_b.js, home_b.js): the whole app's look; its own ride screen (not for the FTP test's
+  // pacing) and its own Home, the rest of the pages skinned by design_b.css
+  const designB = typeof rbOn === "function" && rbOn();
+  const rideB = designB && name === "ride" && !S.snap?.pacing, homeB = designB && name === "home";
+  $("scr-rideb").hidden = !rideB; if (rideB) $("scr-ride").hidden = true;
+  $("scr-homeb").hidden = !homeB; if (homeB) $("scr-home").hidden = true;
+  if (typeof hbPanels === "function" && S.hbPanelsB !== designB) { S.hbPanelsB = designB; hbPanels(designB); }
   document.body.classList.toggle("design-b", designB);
+  document.body.classList.toggle("ride-b", rideB);
   // the top bar on the pages; a ride (and a ride's summary) has the whole window
   const page = ["home", "plan", "workouts", "stats"].includes(name);
   document.body.classList.toggle("page", page || name === "preride");   // preride: the pages' look, the sensors below
@@ -1003,6 +1014,7 @@ function apply(s) {
     S.offset = S.offset == null || Math.abs(cand - S.offset) > 1 ? cand : S.offset + (cand - S.offset) * 0.1;
   }
   syncPrefs(s.settings);
+  if (typeof rbSyncPrefs === "function") rbSyncPrefs(s.settings);
   document.body.classList.toggle("viewer", !!s.viewer);          // the server's web view: look, don't touch
   S.prevScreen = S.snap?.screen;
   S.snap = s;
@@ -1017,7 +1029,7 @@ function apply(s) {
   if (s.screen === "preride") renderPreride(s);
   $("layouts").hidden = s.screen !== "ride";
   renderAlert(s.screen === "ride" && s.ride ? s.alerts || [] : []);
-  if (s.screen === "ride" && s.ride && document.body.classList.contains("design-b")) {
+  if (s.screen === "ride" && s.ride && document.body.classList.contains("ride-b")) {
     rbRender(s);                                                   // the B ride screen (ride_b.js)
   } else if (s.screen === "ride" && s.ride) {
     renderTiles(s);
@@ -1030,6 +1042,7 @@ function apply(s) {
     if (s.pn != null) renderGraph();
   } else if (s.screen === "home") {
     renderHome(s);
+    if (document.body.classList.contains("design-b")) hbRender(s);
   } else if (s.screen === "summary") {
     showSummary(s.summary_id);
     $("sum-home").textContent = { stats: "Statistics", workouts: "Workouts", plan: "Plan" }[s.back_to] || "Home";
