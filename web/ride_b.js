@@ -208,7 +208,10 @@ function rbRender(s) {
     rbRows(`rb-ped-${id}`, [[side, ""], ["phase", deg(ph[0], ph[3])], ["peak", deg(ph[1], ph[2])], ["torque eff.", `${rbF(d[`te_${side}_pct`])} %`],
       ["smoothness", `${rbF(d[`ps_${side}_pct`])} %`], ["PCO", sgn(d[`pco_${side}_mm`])]]);
     const head = $(`rb-ped-${id}`).firstElementChild; head.style.cssText = `color:${c};text-transform:uppercase;letter-spacing:.08em`;
-    rbCrank($(`rb-crank-${id}`), ph, d[`pco_${side}_mm`], c, mirror);
+    const ch = $(`rb-crank-${id}`), ft = ch.parentElement;          // the circle only with room for it
+    ch.classList.remove("off"); ft.classList.remove("flat");
+    if (ch.clientHeight < 110) { ch.classList.add("off"); ft.classList.add("flat"); }
+    else rbCrank(ch, ph, d[`pco_${side}_mm`], c, mirror);
   }
   // 07 workout controls
   $("rb-ctl").hidden = !(w && w.name);
@@ -240,7 +243,8 @@ function rbTrace(s, now, ftp, target) {
   const sub = Math.max(1, Math.floor(span / 900));                // at most ~900 points across
   const pick = (arr) => { const out = []; for (let i = start; i <= end; i += sub) out.push(i >= 0 ? arr[i] ?? null : null); return out; };
   const pw = pick(G.pw), pa = pick(G.pa), hr = pick(RB.span === 300 ? G.hr : G.hz), tg = pick(G.tg);
-  const Lm = 36, Rm = 40, ha = 64, hp = h - ha - 26;
+  const Lm = 36, Rm = 40, ha = Math.min(64, Math.max(30, h * 0.22)), hp = h - ha - 26;
+  if (hp < 30) return;
   const X = (i) => Lm + ((i * sub) / span) * (w - Lm - Rm);
   const pv = pa.filter((v) => v != null), pmax = Math.max(ftp ? ftp * 0.9 : 250, ...(pv.length ? pv : [0])), pmin = Math.min(ftp ? ftp * 0.4 : 100, ...(pv.length ? pv : [0]));
   const plo = Math.max(0, Math.floor(pmin / 50) * 50), phi = Math.ceil((pmax + 20) / 50) * 50;
