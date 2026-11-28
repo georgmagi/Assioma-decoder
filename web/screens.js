@@ -458,15 +458,14 @@ let VT1_HOME = null;                              // made on first use: vt1Trend
 const vt1Home = () => (VT1_HOME ||= vt1Trend({ chart: "hv-chart", readout: "hv-readout", note: "hv-note" }, 250));
 window.addEventListener("resize", () => { if (!$("scr-home").hidden && HOME.prog) vt1Home().draw(HOME.prog); });
 
-// ---- the top bar's Start: the next ride's workout beside it, and the countdown when you pedal
+// ---- the top bar's Start: the next ride's workout beside it
 function renderNavStart(s) {
   if (!WO.list) loadWorkouts();
   const h = s.home || {}, w = WO.list && s.workout_id ? WO.list.find((x) => x.id === s.workout_id) : null;
   $("nav-wo").textContent = w ? `${w.name} · ${Math.round(w.total / 60)} min` : "Free ride";
   $("nav-wo").title = w ? "The next ride's workout: click to change" : "No workout: click to pick one";
   const b = $("b-start");
-  b.textContent = h.pedalling_s != null ? `Starting in ${Math.max(0, Math.ceil(3 - h.pedalling_s))} s…` : "Start ride";
-  b.title = h.armed === false ? "Auto-start comes back once you stop pedalling for a moment" : "Or just start pedalling";
+  b.textContent = "Start ride";
 }
 $("nav-wo").addEventListener("click", (e) => { act("nav", "workouts"); e.currentTarget.blur(); });
 

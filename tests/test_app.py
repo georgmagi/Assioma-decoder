@@ -125,25 +125,15 @@ def test_settings_are_checked_saved_and_the_strap_switch_reconnects(tmp_path):
     assert e.settings["ftp"] == 210
 
 
-def test_spinning_on_after_a_ride_does_not_start_the_next(tmp_path):
+def test_pedalling_never_starts_a_ride(tmp_path):
     e = _engine(tmp_path)
-    now = app.utcnow()
-    feed = lambda watts, t: e.home_live.__setitem__("power", (watts, t))
-    feed(150, now)
-    e.pedal_since = now - timedelta(seconds=5)                   # pedalling at launch: armed, starts
-    e._tick()
-    assert e.screen == "ride"
-    _stop_and_save(e)
-    e._do("home")
-    feed(150, app.utcnow())
-    e.pedal_since = app.utcnow() - timedelta(seconds=10)
-    e._tick()
-    assert e.screen == "home" and not e.armed                     # still spinning: no new ride
-    e.home_live.clear()
-    e.quiet_since = app.utcnow() - timedelta(seconds=app.REARM_S + 1)
-    e._tick()
-    assert e.armed                                                # still for 5 s: armed again
-
+    for scr in ("home", "preride"):
+        if scr == "preride":
+            e._do("start")
+        e.home_live["power"] = (150, app.utcnow())
+        for _ in range(3):
+            e._tick()
+        assert e.screen == scr and e.session is None
 
 def _stop_and_save(e):
     for _ in range(3):

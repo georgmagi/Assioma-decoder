@@ -1266,7 +1266,7 @@ document.addEventListener("keydown", (e) => {
 poll();
 requestAnimationFrame(frame);
 
-// ---- the pre-ride screen (Start ride): the workout's profile, the weight before, the watch; Start or pedal
+// ---- the pre-ride screen (Start ride): the workout's profile, the weight before, the watch; then Start
 const preVals = () => ({ kg: weighNum("pre-kg"), watch: $("pre-watch").checked });
 let PRE_DRAWN = null;
 function renderPreride(s) {
@@ -1277,14 +1277,7 @@ function renderPreride(s) {
   const key = `${w ? w.id : "-"}:${$("pre-profile").clientWidth}`;
   if (PRE_DRAWN !== key) { PRE_DRAWN = key; drawProfile($("pre-profile"), w && w.steps ? w.steps : [], {}); }
   $("scr-preride").querySelector(".pre-wo").hidden = !w;
-  const p = s.pre || {};                                     // the server's copy, unless typing
-  if (document.activeElement !== $("pre-kg") && p.kg != null && weighNum("pre-kg") !== p.kg) $("pre-kg").value = p.kg;
-  $("pre-watch").checked = !!p.watch;
-  const h = s.home || {};
-  $("pre-hint").textContent = h.pedalling_s != null ? `Starting in ${Math.max(0, Math.ceil(3 - h.pedalling_s))} s…` : "Or just start pedalling";
 }
-$("pre-kg").addEventListener("input", () => act("pre", { kg: weighNum("pre-kg") }));
-$("pre-watch").addEventListener("change", () => act("pre", { watch: $("pre-watch").checked }));
-$("pre-back").addEventListener("click", (e) => { e.currentTarget.blur(); act("back"); });
-$("pre-start").addEventListener("click", (e) => { e.currentTarget.blur(); act("start", preVals()); $("pre-kg").value = ""; PRE_DRAWN = null; });
+$("pre-back").addEventListener("click", (e) => { e.currentTarget.blur(); act("back"); $("pre-kg").value = ""; $("pre-watch").checked = false; });
+$("pre-start").addEventListener("click", (e) => { e.currentTarget.blur(); act("start", preVals()); $("pre-kg").value = ""; $("pre-watch").checked = false; PRE_DRAWN = null; });
 window.addEventListener("resize", () => { PRE_DRAWN = null; });

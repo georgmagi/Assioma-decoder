@@ -61,7 +61,6 @@ PLAN_FILE = os.path.join(HERE, "plan.json")        # the training block (plan.py
 DYN_KEYS = ["rider_position"] + [f"{m}_{side}{unit}" for side in ("left", "right") for m, unit in
             [("power", "_w"), ("te", "_pct"), ("ps", "_pct"), ("pco", "_mm"), ("pp", "_start_deg"),
              ("pp", "_peak_start_deg"), ("pp", "_peak_end_deg"), ("pp", "_end_deg")]]
-AUTOSTART_S = 3             # pedalling this long on the home screen starts a ride
 QUICK_S = 60                # a ride shorter than this is a test: Stop puts it in rides/discarded/ without asking
 WEIGH_S = 45 * 60          # rides this long end with a "weigh yourself" card (sweat rate: before vs after)
 BOTTLE_L = 0.5             # one bottle on the weigh-in card, litres
@@ -70,7 +69,6 @@ BOTTLE_L = 0.5             # one bottle on the weigh-in card, litres
 def _num(v, lo, hi):
     """A typed-in number inside [lo, hi], else None."""
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else None
-REARM_S = 5                 # after a ride, auto-start waits until the pedals were still this long
 
 
 def hms(n: int) -> str:
@@ -185,10 +183,6 @@ class Engine(threading.Thread):
         self._sum_locks_lock = threading.Lock()
         self._wo_meta: Optional[dict] = None
         self.error = ""
-        self.pedal_since = None
-        # auto-start (3 s of pedalling on the home screen) is armed at launch and again once the
-        # pedals have been still for 5 s, so spinning on after a ride doesn't start the next one
-        self.armed, self.quiet_since = True, None
         self.home_dec = dec.Decoder()        # home: just enough decoding for the sensor check
         # the strap's raw streams (polar_pmd), decoded live for the ride screen: the last 15 s of
         # ECG and accelerometer on the ride's clock, and the stream setup (features, commands,
@@ -985,7 +979,7 @@ class Engine(threading.Thread):
         self.session.start(now)
         self._meta(self.session)
         self.worker.log(f"ride started: {os.path.basename(self.session.base)}")
-        self.screen, self.dialog, self.pedal_since = "ride", None, None
+        self.screen, self.dialog = "ride", None
 
     def _leave_ride(self, screen: str, summary_id: Optional[str] = None) -> None:
         self.session, self.dialog = None, None
@@ -993,7 +987,6 @@ class Engine(threading.Thread):
         self._drive_trainer()                            # off the workout's watts
         self.screen, self.summary_id, self.back_to = screen, summary_id, "home"
         self.home_dec, self.home_live = dec.Decoder(), {}
-        self.armed, self.quiet_since, self.pedal_since = False, None, None
 
     def _save(self) -> None:
         s = self.session
@@ -1320,18 +1313,6 @@ class Engine(threading.Thread):
             self.session.tick(now)
             if self.worker.pedal_name:
                 self.session.pedal_name = self.worker.pedal_name
-        elif self.screen in PAGES + ("preride",) and self.dialog is None and self.mcheck is None:   # pedalling 3 s on a page (or the pre-ride screen) starts a ride
-            if self._home_value("power", now, 3):
-                self.quiet_since = None
-                if self.armed:
-                    self.pedal_since = self.pedal_since or now
-                    if (now - self.pedal_since).total_seconds() >= AUTOSTART_S:
-                        self._start_ride(now)
-            else:
-                self.pedal_since = None
-                self.quiet_since = self.quiet_since or now
-                if (now - self.quiet_since).total_seconds() >= REARM_S:
-                    self.armed = True
 
     def _log_target(self, now) -> None:
         """The workout's target each second, on the graphs' clock (s since the first notification):
@@ -1498,8 +1479,7 @@ class Engine(threading.Thread):
             base["vt1"] = self.vt1_ref()
             base["workout_id"] = self.workout_id
             base["home"] = {"power_w": self._home_value("power", now), "hr": self._home_value("hr", now),
-                            "pedalling_s": (now - self.pedal_since).total_seconds() if self.pedal_since else None,
-                            "armed": self.armed, "trainer_w": self._trainer_w()}
+                            "trainer_w": self._trainer_w()}
             return base
         live = s.live(now)
         st = s.stats()
