@@ -937,3 +937,29 @@ def test_watch_reminder_shows_at_the_start_until_done(tmp_path):
     e._do("stop"); e._do("save"); e._do("home")
     _ride(e, 5)                                     # the next ride asks again
     assert e._snapshot()["ride"]["watch"] is True
+
+
+def test_weigh_in_card_after_a_long_ride_until_done(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "WEIGH_S", 60)
+    e = _engine(tmp_path)
+    _ride(e, 30); e._do("stop"); e._do("save")
+    assert e._snapshot()["weigh_after"] is False        # a short ride: no weigh-in
+    e._do("home")
+    _ride(e, 90); e._do("stop"); e._do("save")
+    assert e._snapshot()["weigh_after"] is True
+    e._do("weigh_done")
+    assert e._snapshot()["weigh_after"] is False
+
+
+def test_before_ride_weigh_in_shows_on_home_once_a_day(tmp_path):
+    e = _engine(tmp_path)
+    assert e.screen == "home" and e._snapshot()["weigh_before"] is True
+    e._do("weigh_before_done")
+    assert e._snapshot()["weigh_before"] is False
+    e3 = _engine(tmp_path / "c")
+    e3.plan = {"days": {date.today().isoformat(): {"rest": True}}}
+    assert e3._snapshot()["weigh_before"] is False   # a planned rest day: no card
+    e2 = _engine(tmp_path / "b")
+    _ride(e2, 5)                                    # riding without pressing Done: it goes away too
+    e2._do("stop"); e2._do("save"); e2._do("home")
+    assert e2._snapshot()["weigh_before"] is False

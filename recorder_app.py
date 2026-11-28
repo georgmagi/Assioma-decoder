@@ -63,6 +63,7 @@ DYN_KEYS = ["rider_position"] + [f"{m}_{side}{unit}" for side in ("left", "right
              ("pp", "_peak_start_deg"), ("pp", "_peak_end_deg"), ("pp", "_end_deg")]]
 AUTOSTART_S = 3             # pedalling this long on the home screen starts a ride
 QUICK_S = 60                # a ride shorter than this is a test: Stop puts it in rides/discarded/ without asking
+WEIGH_S = 45 * 60          # rides this long end with a "weigh yourself" card (sweat rate: before vs after)
 REARM_S = 5                 # after a ride, auto-start waits until the pedals were still this long
 
 
@@ -130,6 +131,8 @@ class Engine(threading.Thread):
         self.summary_id: Optional[str] = None
         self.dialog = None                   # ride: None | "finish" | "discard"; home/summary: None | "delete"
         self.watch_todo = False              # "start the activity on your watch" card, until he presses Done
+        self.weigh_after = False             # "weigh yourself now" after a ride of WEIGH_S+ (sweat check), until Done
+        self.weigh_before_day = None         # the day he pressed Done on (or rode past) the before-ride weigh-in card
         self.delete_id: Optional[str] = None # the ride the delete dialog is about
         self.rides_version = 0               # bumped when rides are saved or deleted: the page reloads its list
         self._vt1_auto: Optional[dict] = None   # your latest VT1 crossing (vt1.py), found in the background
@@ -226,6 +229,10 @@ class Engine(threading.Thread):
             self._sync_reload(arg)
         elif name == "prefs" and isinstance(arg, dict):
             self._prefs(arg)
+        elif name == "weigh_done":                       # the after-ride weigh-in card
+            self.weigh_after = False
+        elif name == "weigh_before_done":                # the before-ride one, on Home, once a day
+            self.weigh_before_day = date.today().isoformat()
         elif name == "nav" and self.screen in PAGES + ("summary",) and arg in PAGES and self.dialog is None:
             self.screen, self.summary_id = arg, None
         elif self.screen in ("stats", "summary") and name in ("delete", "back", "delete_confirm"):
@@ -925,6 +932,7 @@ class Engine(threading.Thread):
         self.cap, self._cap_t = 1.0, 0.0                 # (the ceiling toggle itself stays as you left it)
         self.player, self.workout_done, self.erg = None, False, True
         self.watch_todo = True                         # he double-logs every ride on the watch
+        self.weigh_before_day = date.today().isoformat()   # riding now: the before-ride card is past
         w = self.workouts().get(self.workout_id) if self.workout_id else None
         if w is not None:
             if self.settings.get("ftp"):
@@ -969,6 +977,7 @@ class Engine(threading.Thread):
             return
         ride_id = os.path.basename(s.base)
         self.worker.log(f"ride saved: {ride_id}")
+        self.weigh_after = len(s.seconds) >= WEIGH_S
         self.rides_version += 1
         try:                                       # the ride list's entry, ready before it's asked for
             info = rs.short(rs.summarize(rs.load(s.base + rs.SUFFIX), self.settings.get("ftp"), None,
@@ -1433,6 +1442,9 @@ class Engine(threading.Thread):
                        if sensor else None,
             "awake": self.awake or not hasattr(w, "set_want"),     # False: waiting for the pedals (_wake)
             "error": self.error, "notice": self.notice, "dialog": self.dialog, "rides_version": self.rides_version,
+            "weigh_after": self.weigh_after,
+            "weigh_before": (self.screen == "home" and self.weigh_before_day != date.today().isoformat() and not self.weigh_after
+                             and not ((self.plan.get("days") or {}).get(date.today().isoformat()) or {}).get("rest")),   # not on rest days
             # what the pages' numbers depend on: the rides, the day (form, "this week" roll over at
             # midnight with the app open) and the FTP (every TSS): a change reloads them
             "data_key": f"{self.rides_version}|{date.today().isoformat()}|{self.settings.get('ftp')}",

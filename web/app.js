@@ -950,6 +950,8 @@ function chimeInto(ac, out, t0) {
 }
 $("nudge-test").addEventListener("click", (e) => { e.currentTarget.blur(); nudge(true); });
 $("watch-done").addEventListener("click", (e) => { e.currentTarget.blur(); $("watchrem").hidden = true; act("watch_done"); });
+$("weigh-done").addEventListener("click", (e) => { e.currentTarget.blur(); $("weighrem").hidden = true; act("weigh_done"); });
+$("weighpre-done").addEventListener("click", (e) => { e.currentTarget.blur(); $("weighpre").hidden = true; act("weigh_before_done"); });
 // browsers may hold audio until a click: any click or key unlocks it for the rest of the session
 for (const ev of ["pointerdown", "keydown"])
   addEventListener(ev, () => { try { (S.ac || (S.ac = new AudioContext())).resume(); } catch (e) {} }, { once: true });
@@ -1003,6 +1005,8 @@ function apply(s) {
   if (!$("topnav").hidden) renderNavStart(s);
   renderFuel(s.screen === "ride" && s.ride ? s.ride.fuel : null);
   $("watchrem").hidden = !(s.screen === "ride" && s.ride && s.ride.watch) || !!s.viewer;
+  $("weighrem").hidden = !(s.weigh_after && s.screen !== "ride") || !!s.viewer;
+  $("weighpre").hidden = !s.weigh_before || !!s.viewer;
   $("layouts").hidden = s.screen !== "ride";
   renderAlert(s.screen === "ride" && s.ride ? s.alerts || [] : []);
   if (s.screen === "ride" && s.ride) {
