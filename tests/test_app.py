@@ -951,19 +951,22 @@ def test_weigh_in_card_after_a_long_ride_until_done(tmp_path, monkeypatch):
     assert e._snapshot()["weigh_after"] is False
 
 
-def test_before_ride_weigh_in_shows_on_home_once_a_day(tmp_path):
+def test_before_ride_weigh_in_shows_on_home_until_weighed_or_ridden(tmp_path):
     e = _engine(tmp_path)
     assert e.screen == "home" and e._snapshot()["weigh_before"] is True
-    e._do("weigh_before_done")
+    e._do("weigh_before_done")                      # Save with nothing typed: still asks
+    assert e._snapshot()["weigh_before"] is True
+    e._do("weigh_before_done", 75.2)
     assert e._snapshot()["weigh_before"] is False
+    e.settings["weigh_last"][0] -= app.WEIGH_FRESH_S + 60   # weighed this morning, riding hours later: asks again
+    assert e._snapshot()["weigh_before"] is True
     e3 = _engine(tmp_path / "c")
     e3.plan = {"days": {date.today().isoformat(): {"rest": True}}}
-    assert e3._snapshot()["weigh_before"] is False   # a planned rest day: no card
+    assert e3._snapshot()["weigh_before"] is False   # a planned rest day: no banner
     e2 = _engine(tmp_path / "b")
-    _ride(e2, 5)                                    # riding without pressing Done: it goes away too
+    _ride(e2, 5)                                    # riding without weighing: gone for today
     e2._do("stop"); e2._do("save"); e2._do("home")
     assert e2._snapshot()["weigh_before"] is False
-
 
 def test_weigh_ins_give_the_ride_a_sweat_rate(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "WEIGH_S", 60)
@@ -996,9 +999,19 @@ def test_weigh_trend_week_against_week():
 
 def test_before_ride_weigh_in_stays_done_after_a_restart(tmp_path):
     e = _engine(tmp_path)
-    assert e._snapshot()["weigh_before"] is True
     e._do("weigh_before_done", 75.0)
-    restarted = _engine(tmp_path, **{k: e.settings[k] for k in ("weigh_before_day", "weigh_log")})
+    restarted = _engine(tmp_path, **{k: e.settings[k] for k in ("weigh_last", "weigh_log")})
     assert restarted._snapshot()["weigh_before"] is False
-    tomorrow = _engine(tmp_path, weigh_before_day=(date.today() - timedelta(days=1)).isoformat())
-    assert tomorrow._snapshot()["weigh_before"] is True     # a new day asks again
+    rode = _engine(tmp_path / "r", weigh_before_day=date.today().isoformat())
+    assert rode._snapshot()["weigh_before"] is False
+    yesterday = _engine(tmp_path / "y", weigh_before_day=(date.today() - timedelta(days=1)).isoformat())
+    assert yesterday._snapshot()["weigh_before"] is True     # a new day asks again
+
+
+def test_an_old_weigh_in_is_not_the_rides_before_weight(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "WEIGH_S", 60)
+    e = _engine(tmp_path)
+    e._do("weigh_before_done", 75.0)
+    e.settings["weigh_last"][0] -= app.WEIGH_FRESH_S + 60
+    _ride(e, 90); e._do("stop"); e._do("save")
+    assert "weight_before" not in rs.load_meta(e.out_dir, e.weigh_ride)

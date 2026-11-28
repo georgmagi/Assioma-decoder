@@ -957,7 +957,9 @@ $("weigh-done").addEventListener("click", (e) => {
   for (const id of ["weigh-kg", "weigh-sugar", "weigh-water"]) $(id).value = "";
 });
 $("weighpre-done").addEventListener("click", (e) => {
-  e.currentTarget.blur(); $("weighpre").hidden = true; act("weigh_before_done", weighNum("weighpre-kg")); $("weighpre-kg").value = "";
+  e.currentTarget.blur(); const kg = weighNum("weighpre-kg");
+  if (kg == null) { $("weighpre-kg").focus(); return; }
+  $("weighpre").hidden = true; act("weigh_before_done", kg); $("weighpre-kg").value = "";
 });
 // browsers may hold audio until a click: any click or key unlocks it for the rest of the session
 for (const ev of ["pointerdown", "keydown"])
