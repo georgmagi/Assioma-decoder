@@ -139,7 +139,8 @@ class Engine(threading.Thread):
         self.watch_todo = False              # "start the activity on your watch" card, until he presses Done
         self.weigh_after = False             # "weigh yourself now" after a ride of WEIGH_S+ (sweat check), until Done
         self.weigh_ride = None               # the ride that card is for
-        self.weigh_before_day = None         # the day he pressed Done on (or rode past) the before-ride weigh-in card
+        self.weigh_before_day = settings.get("weigh_before_day")   # the day he pressed Done on (or rode past) the
+                                                                   # before-ride weigh-in card: kept in settings, so a restart doesn't ask again
         self.delete_id: Optional[str] = None # the ride the delete dialog is about
         self.rides_version = 0               # bumped when rides are saved or deleted: the page reloads its list
         self._vt1_auto: Optional[dict] = None   # your latest VT1 crossing (vt1.py), found in the background
@@ -248,7 +249,7 @@ class Engine(threading.Thread):
                     self.rides_version += 1
         elif name == "weigh_before_done":                # the before-ride one, on Home, once a day
             day = date.today().isoformat()
-            self.weigh_before_day = day
+            self._weighed_before(day)
             kg = _num(arg, 35, 150)
             if kg is not None:                           # kept by day: the trend on Progress, and the ride's "before"
                 log = dict(self.settings.get("weigh_log") or {})
@@ -908,6 +909,14 @@ class Engine(threading.Thread):
                 "pm": self.pm_k if self.settings.get("power_match", True) else None,
                 "trainer": tr and {"controlled": tr.controlled, "error": tr.error, "power": tr.power_w}}
 
+    def _weighed_before(self, day: str) -> None:
+        """The before-ride weigh-in card is done for today: remembered in settings.json."""
+        if self.weigh_before_day == day:
+            return
+        self.weigh_before_day = self.settings["weigh_before_day"] = day
+        if self.settings_path:
+            save_settings(self.settings_path, self.settings)
+
     def _meta(self, s: Session) -> None:
         """The ride's sidecar (ride_summary.META): room conditions and the workout as ridden."""
         m = {"temp_c": self.settings.get("room_temp"), "rh_pct": self.settings.get("room_rh")}
@@ -958,7 +967,7 @@ class Engine(threading.Thread):
         self.cap, self._cap_t = 1.0, 0.0                 # (the ceiling toggle itself stays as you left it)
         self.player, self.workout_done, self.erg = None, False, True
         self.watch_todo = True                         # he double-logs every ride on the watch
-        self.weigh_before_day = date.today().isoformat()   # riding now: the before-ride card is past
+        self._weighed_before(date.today().isoformat())     # riding now: the before-ride card is past
         w = self.workouts().get(self.workout_id) if self.workout_id else None
         if w is not None:
             if self.settings.get("ftp"):

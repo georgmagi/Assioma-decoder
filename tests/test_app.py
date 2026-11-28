@@ -992,3 +992,13 @@ def test_weigh_trend_week_against_week():
     w = training.weigh_trend(s, t)
     assert w["avg7"] == 75.2 and w["n"] == 2 and w["prev7"] == 76.0 and w["change"] == -0.8
     assert training.weigh_trend({}, t) is None
+
+
+def test_before_ride_weigh_in_stays_done_after_a_restart(tmp_path):
+    e = _engine(tmp_path)
+    assert e._snapshot()["weigh_before"] is True
+    e._do("weigh_before_done", 75.0)
+    restarted = _engine(tmp_path, **{k: e.settings[k] for k in ("weigh_before_day", "weigh_log")})
+    assert restarted._snapshot()["weigh_before"] is False
+    tomorrow = _engine(tmp_path, weigh_before_day=(date.today() - timedelta(days=1)).isoformat())
+    assert tomorrow._snapshot()["weigh_before"] is True     # a new day asks again
