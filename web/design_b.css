@@ -55,11 +55,13 @@ body.design-b .topnav .tabs button::before { content: "0" counter(tab) " "; colo
 body.design-b .topnav .tabs button.on { color: var(--fg); }
 body.design-b .topnav .tabs button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -18px; height: 2px; background: var(--fg);
   box-shadow: 0 0 8px rgba(235, 232, 225, .5); }
-body.design-b .nav-go { grid-column: 9 / 13; justify-content: flex-end; padding-right: 14px; gap: 14px; }
+body.design-b .nav-go { grid-column: 9 / 13; min-width: 0; width: 100%; margin-left: 0; justify-content: flex-end; padding-right: 14px; gap: 14px; }
+body.design-b .nav-go .seg.designs { flex-shrink: 0; }
+body.design-b .nav-wo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.design-b .nav-go .seg.themes { display: none; }
 body.design-b .nav-wo { border: 0; padding: 0; font: 400 10.5px var(--mono); color: var(--dim); }
 body.design-b .nav-wo::before { content: "next  "; color: var(--faint); }
-body.design-b .nav-go .btn.primary { min-width: 0; padding: 9px 16px 8px; font-size: 12px; }
+body.design-b .nav-go .btn.primary { min-width: 132px; flex-shrink: 0; white-space: nowrap; padding: 9px 16px 8px; font-size: 12px; }
 body.design-b .nav-go .btn.primary::after { content: " →"; }
 body.design-b .bar .seg.themes { display: none; }
 body.design-b .bar .seg.designs { display: inline-flex; }
@@ -126,3 +128,51 @@ body.design-b .bar .seg.designs { display: inline-flex; }
 .hb-setup-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; overflow: auto; }
 .hb-setup-in > .panel { border-width: 0 0 0 1px; min-height: 0; padding: 16px 16px; grid-template-rows: auto; align-content: start; gap: 14px; }
 .hb-setup-in > .panel:first-child { border-left: 0; }
+
+/* every page (not the ride, which has its own sheet): the same side margins as the sheets; the bottom
+   bar only when it carries news, and without its ride controls */
+body.design-b:not(.ride-b) { padding: 0 24px 14px; gap: 0; }
+body.design-b:not(.ride-b) .bar .seg.designs { display: none; }
+body.design-b :is(.screen.summary, .screen.workouts, .screen.progress, .screen.plan, .screen.stats) { padding-top: 14px; }
+
+/* ---- the ride summary: a numbered sheet. The headline numbers as one strip of columns divided by
+   hairlines, every section tagged 01, 02... in reading order */
+body.design-b .screen.summary { counter-reset: sec; gap: 0; }
+body.design-b .screen.summary > .panel, body.design-b .sum-cards > .panel { border-width: 1px 0 0 0; }
+body.design-b .sum-cards { gap: 0; }
+body.design-b .sum-cards > .panel + .panel { border-left-width: 1px; }
+body.design-b .screen.summary .panel-head::before { counter-increment: sec; content: counter(sec, decimal-leading-zero);
+  font: 400 10.5px/1 var(--mono); color: var(--faint); margin-right: 8px; align-self: center; }
+body.design-b .screen.summary .panel-head { display: flex; align-items: center; gap: 8px; }
+body.design-b .screen.summary .panel-head h2 { flex: none; }
+body.design-b .sum-head { padding: 0 0 14px; border-bottom: 1px solid var(--rb-line); }
+body.design-b .sum-head h1 { font: 500 26px/1.1 var(--ui); letter-spacing: -.02em; }
+body.design-b .sum-head h1 .sub-title { font: 400 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+body.design-b .sum-env { font: 400 10.5px var(--mono); }
+body.design-b .sum-stats { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0; padding: 16px 0; }
+body.design-b .sum-stats .stat { border-left: 1px solid var(--rb-line); padding: 0 12px; min-width: 0; }
+body.design-b .sum-stats .stat:first-child { border-left: 0; padding-left: 14px; }
+body.design-b .sum-stats dd .num { font-size: clamp(22px, 2.1vw, 32px); letter-spacing: -.03em; }
+body.design-b .sum-stats .sub { font: 400 10.5px/1.35 var(--mono); }
+@media (max-width: 1200px) { body.design-b .sum-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 14px; } }
+body.design-b :is(.screen.summary, .screen.progress, .screen.plan, .screen.stats) :is(p, .note, .ov-note, .hint) { text-align: left; text-wrap: pretty; }
+body.design-b .sum-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.design-b .sum-cards > .panel { border-right: 1px solid var(--rb-line); border-left-width: 0 !important; }
+body.design-b .sum-cards > .panel:nth-child(3n) { border-right: 0; }
+body.design-b #card-dur .ov-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.design-b .sum-cards > .panel { min-width: 0; }
+body.design-b .sum-cards :is(#card-wsteps, #card-wbal, #card-knee, #card-breath) { grid-column: 1 / -1; border-right: 0; }
+/* Home keeps its drawing-sheet proportions in a short window, scrolling instead of compressing labels. */
+.screen.homeb { overflow-y: auto; }
+.hb-sheet { min-height: 700px; }
+@media (max-width: 1100px) {
+  body.design-b .topnav .brand { grid-column: 1 / 3; }
+  body.design-b .topnav .tabs { grid-column: 3 / 8; gap: 14px; }
+  body.design-b .nav-go { grid-column: 8 / 13; gap: 10px; }
+  body.design-b .nav-wo { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 760px) {
+  body.design-b .sum-cards { grid-template-columns: minmax(0, 1fr); }
+  body.design-b .sum-cards > .panel { grid-column: 1 / -1; border-right: 0; }
+  .hb-setup-in { grid-template-columns: minmax(0, 1fr); }
+}

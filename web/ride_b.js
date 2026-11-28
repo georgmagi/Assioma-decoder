@@ -47,7 +47,7 @@ function rbShowDesign() { for (const b of document.querySelectorAll(".designs bu
 for (const b of document.querySelectorAll(".designs button")) {
   b.addEventListener("click", () => {
     b.blur(); RB.design = b.dataset.design; savePref("design", RB.design); rbShowDesign(); rbTheme();
-    if (S.snap) apply(S.snap);
+    if (S.snap) renderSnapshot(S.snap);
   });
 }
 for (const b of $("rb-span").querySelectorAll("button")) {

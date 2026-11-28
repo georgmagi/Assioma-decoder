@@ -1013,6 +1013,10 @@ function apply(s) {
     const cand = s.now - performance.now() / 1000;
     S.offset = S.offset == null || Math.abs(cand - S.offset) > 1 ? cand : S.offset + (cand - S.offset) * 0.1;
   }
+  renderSnapshot(s);
+}
+// Presentation only: also used for a design change, without re-ingesting a poll's streams.
+function renderSnapshot(s) {
   syncPrefs(s.settings);
   if (typeof rbSyncPrefs === "function") rbSyncPrefs(s.settings);
   document.body.classList.toggle("viewer", !!s.viewer);          // the server's web view: look, don't touch

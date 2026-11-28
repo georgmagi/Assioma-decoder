@@ -3,31 +3,36 @@
 // the goal, 08 aerobic efficiency. Data: /api/plan (readiness + days), /api/progress, /api/rides,
 // /api/morning, fetched on arriving and when the rides / day / FTP change (data_key). Connections,
 // the morning check and your numbers keep their panels (screens.js), moved into the Setup sheet.
-const HB = { key: null, plan: null, prog: null, rides: null, morning: null, loading: false, drawn: "" };
+const HB = { key: null, plan: null, prog: null, rides: null, morning: null, loading: false, drawn: "", retryAt: 0 };
+const hbKey = (s) => JSON.stringify([s.data_key, s.morning_version, s.plan_version,
+  s.settings?.weight_kg, s.settings?.goal_wkg, s.settings?.goal_date]);
 const hbDayIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hbDay = (iso) => new Date(iso + "T12:00:00");
 const HB_DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], HB_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const hbDD = (iso) => { const d = hbDay(iso); return `${HB_DOW[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`; };
-const hbHM = (sec) => `${Math.floor(sec / 3600)}:${String(Math.round(sec / 60) % 60).padStart(2, "0")}`;
+const hbHM = (sec) => { const minutes = Math.round(sec / 60); return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`; };
 const HB_ZC = ["#8b877e", "#7aaeff", "#8fd6a6", "#e6c46a", "#ff8a3d", "#ff5240"];
 const hbLocalDay = (utc) => hbDayIso(new Date(utc));
 
 async function hbLoad(s) {
-  if (HB.loading) return;
+  if (HB.loading || Date.now() < HB.retryAt) return;
+  const key = hbKey(s);
   HB.loading = true;
   try {
     const [plan, prog, rides, morning] = await Promise.all(["/api/plan", "/api/progress", "/api/rides", "/api/morning"]
-      .map((u) => fetch(u).then((r) => r.json())));
-    Object.assign(HB, { plan, prog, rides, morning });
-  } catch { return; } finally { HB.loading = false; }
+      .map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`Home: ${r.status}`); return r.json(); })));
+    Object.assign(HB, { plan, prog, rides, morning, key, retryAt: 0 });
+  } catch {
+    HB.retryAt = Date.now() + 3000;
+    return;
+  } finally { HB.loading = false; }
   HB.drawn = "";
+  // A newer snapshot can arrive while these requests are in flight. Never mark that key loaded.
+  if (S.snap && hbKey(S.snap) !== key) { hbLoad(S.snap); return; }
   hbDraw(S.snap);
 }
 function hbRender(s) {
-  if (HB.key !== s.data_key + "|" + s.morning_version || S.prevScreen !== "home") {
-    HB.key = s.data_key + "|" + s.morning_version;
-    hbLoad(s);
-  }
+  if (HB.key !== hbKey(s) || S.prevScreen !== "home") hbLoad(s);
   hbFoot(s);
   hbSetupState(s);
   if (HB.prog && HB.drawn !== `${innerWidth}x${innerHeight}`) hbDraw(s);
@@ -78,7 +83,7 @@ function hbNights() {
   const { s, w, h } = rbSvg(host);
   if (!w || !h) return;
   if (!ns.length) { rbText(s, 0, 20, "No nights from the watch yet: wear it to bed and sync.", { style: "fill:#8b877e" }); $("hb-n-aside").textContent = ""; return; }
-  const L = 34, Rr = 34, hb = Math.max(30, h * 0.26), hp = h - hb - 34, bw = (w - L - Rr) / ns.length, X = (i) => L + (i + .5) * bw;
+  const L = 34, Rr = 42, hb = Math.max(30, h * 0.26), hp = h - hb - 34, bw = (w - L - Rr) / ns.length, X = (i) => L + (i + .5) * bw;
   const vals = ns.flatMap((n) => [n.low30, n.base].filter((v) => v != null));
   const lo = Math.floor((Math.min(...vals) - 3) / 2) * 2, hi = Math.ceil((Math.max(...vals) + 3) / 2) * 2, Y = (v) => 6 + (1 - (v - lo) / (hi - lo)) * hp;
   const step = hi - lo > 16 ? 5 : 2;
@@ -106,6 +111,9 @@ function hbNights() {
     rbEl("rect", { x: X(i) - bw * .32, width: bw * .64, y: HY(hrs), height: yb - HY(hrs), fill: hrs < 7 ? "#ff5240" : "#8b877e", opacity: i === ns.length - 1 ? .9 : .45 }, s);
   });
   ns.forEach((n, i) => { const dt = hbDay(n.date); if (dt.getDay() === 1) rbText(s, X(i), h - 2, `${dt.getDate()}.${dt.getMonth() + 1}`, { "text-anchor": "middle" }); });
+  const marks = marksOf(host);
+  ns.forEach((n, i) => { if (n.low30 == null) return; const hours = n.sleep_start && n.sleep_end ? (new Date(n.sleep_end) - new Date(n.sleep_start)) / 3600e3 : null;
+    marks.push({ x: X(i), y: Y(n.low30), html: tipHtml(hbDD(n.date), [["Sleeping HR", n.low30.toFixed(1), "bpm", "#ff5240"], ["Normal", n.base?.toFixed(1), "bpm", "#8fd6a6"], hours != null && ["Sleep", hbHM(hours * 3600), "h"]]) }); });
   const l7 = ns.slice(-7).map((n) => n.low30).filter((v) => v != null), base = nb.length ? nb.at(-1)[1] : null;
   $("hb-n-aside").innerHTML = `7-night avg <b>${l7.length ? (l7.reduce((a, c) => a + c, 0) / l7.length).toFixed(1) : "--"}</b> bpm${base != null ? ` · normal <b>${Math.round(base)}</b>` : ""}`;
 }
@@ -164,6 +172,8 @@ function hbLoadChart() {
   tsb.forEach((v, i) => { const c = v < -30 ? "#ff5240" : v < -10 ? "#8fd6a6" : v < 5 ? "#8b877e" : "#7aaeff"; rbEl("rect", { x: X(i) - bw * .3, width: bw * .6, y: Math.min(FY(v), FY(0)), height: Math.max(.5, Math.abs(FY(v) - FY(0))), fill: c, opacity: i === n - 1 ? 1 : .6 }, s); });
   rbText(s, w - Rr + 6, FY(tsb.at(-1)) + 3, `${tsb.at(-1) > 0 ? "+" : ""}${Math.round(tsb.at(-1))} form`, { style: "fill:#ebe8e1" });
   rbEl("line", { x1: X(n - 1), x2: X(n - 1), y1: top, y2: h - 12, stroke: "#ff3d1f", "stroke-width": 1.5, class: "rb-glow-r" }, s);
+  const marks = marksOf($("hb-load"));
+  days.forEach((day, i) => marks.push({ x: X(i), y: Y(ctl[i]), html: tipHtml(hbDD(day), [["Fitness", ctl[i].toFixed(1), "", "#7aaeff"], ["Fatigue", atl[i].toFixed(1), "", "#ff5240"], ["Form", tsb[i].toFixed(1)], ["Load", Math.round(tss[i]), "TSS"]]) }));
   const wk = (HB.prog.weeks || []).at(-1);
   $("hb-l-aside").innerHTML = wk ? `this week <b>${hbHM(wk.time_s)}</b> h · <b>${Math.round(wk.tss)}</b> TSS · <b>${Math.round(wk.work_kj)}</b> kJ` : "";
 }
@@ -245,10 +255,13 @@ function hbGoal(set, today) {
     if (seen.has(k) || hbDay(d0).getTime() < t0) continue; seen.add(k);
     rbEl("rect", { x: X(hbDay(d0).getTime()) - 3, y: Y(x.ftp) - 3, width: 6, height: 6, fill: "#0c0c0b", stroke: "#c7a4ff" }, s);
   }
-  if (cur) { const x = X(hbDay(cur.day).getTime()), right = x + 130 < w - Rr;
+  if (cur) { const x = X(hbDay(cur.day || today).getTime()), right = x + 130 < w - Rr;
     rbText(s, right ? x + 8 : x - 8, Y(cur.ftp) - 7, `eFTP ${Math.round(cur.ftp)} · ${cur.method}`, { style: "fill:#c7a4ff", "text-anchor": right ? "start" : "end" }); }
   pts.forEach(([t, v], i) => { if (i && t > t0 && X(tToday) - X(t) > 36) rbText(s, X(t) + 4, Y(v) - 5, v, { style: "fill:#7aaeff" }); });
   rbEl("line", { x1: X(tToday), x2: X(tToday), y1: 6, y2: h - 14, stroke: "#ff3d1f", "stroke-width": 1.5, class: "rb-glow-r" }, s);
+  const marks = marksOf($("hb-goal"));
+  hist.forEach(([day, value]) => marks.push({ x: X(hbDay(day).getTime()), y: Y(value), html: tipHtml(hbDD(day), [["FTP", value, "W", "#7aaeff"]]) }));
+  marks.push({ x: X(tToday), y: Y(ftp), html: tipHtml(hbDD(today), [["FTP", ftp, "W", "#7aaeff"], cur && ["eFTP · " + cur.method, Math.round(cur.ftp), "W", "#c7a4ff"]]) });
   $("hb-g-aside").innerHTML = [g.wkg != null && `<b>${g.wkg.toFixed(2)}</b> W/kg`, g.need_w != null && (g.need_w > 0 ? `<b>+${g.need_w} W</b> to go` : "<b>reached</b>"),
     g.days_left > 0 && `<b>${Math.round(g.days_left / 7)}</b> weeks`].filter(Boolean).join(" · ");
 }
@@ -270,6 +283,8 @@ function hbEff() {
   rbText(s, L - 6, DY(5) + 3, "5 %", { "text-anchor": "end", style: "fill:#e6c46a" });
   E.forEach((e, i) => { if (e.decoupling != null) rbEl("rect", { x: X(i) - 1.5, width: 3, y: DY(e.decoupling), height: Math.max(.5, yb - DY(e.decoupling)), fill: e.decoupling > 5 ? "#e6c46a" : "#8b877e", opacity: .7 }, s); });
   rbText(s, L, h - 2, hbDD(E[0].day)); rbText(s, w - Rr, h - 2, hbDD(E.at(-1).day), { "text-anchor": "end" });
+  const marks = marksOf($("hb-eff"));
+  E.forEach((e, i) => marks.push({ x: X(i), y: Y(e.ef), id: e.id, html: tipHtml(hbDD(e.day), [["Efficiency", e.ef.toFixed(2), "W/beat", "#8fd6a6"], ["5-ride mean", run[i].toFixed(2), "W/beat"], e.decoupling != null && ["Decoupling", e.decoupling.toFixed(1), "%"]]) }));
   $("hb-e-aside").innerHTML = `<b>${E[0].ef.toFixed(2)}</b> → <b>${E.at(-1).ef.toFixed(2)}</b> · ${n} rides`;
 }
 
@@ -303,7 +318,10 @@ function hbSetup(open) {
   if (!open) return;
   HOME.connKey = null;
   if (S.snap) renderHome(S.snap);
-  requestAnimationFrame(() => { if (HOME.morning) drawMorning(HOME.morning); });   // its canvas had no size while hidden
+  requestAnimationFrame(() => {
+    if (HOME.morning) drawMorning(HOME.morning);
+    if (ROOM.pts) drawRoom();
+  });   // these canvases had no size while hidden
 }
 function hbSetupState(s) { if (s.morning) hbSetup(true); }
 $("hb-setup-x").addEventListener("click", () => hbSetup(false));
