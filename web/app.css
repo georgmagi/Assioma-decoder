@@ -1410,3 +1410,8 @@ body.page .bar .ride-ctl { display: none; }
 .pace-chart .key i.band { background: color-mix(in srgb, var(--hr) 22%, transparent); height: 8px; }
 [data-theme="lcd"] .pace-chart .key i.band { background: rgba(27, 30, 25, 0.16) !important; }
 [data-theme="lcd"] .pace-chart .key i.hr { height: 0; border-top: 1.5px dashed var(--fg); background: none !important; }
+
+.weigh-f { display: grid; gap: 8px; margin: 6px 0 4px; }
+.weigh-f label { display: flex; align-items: center; gap: 10px; font: 400 14px/1.2 var(--ui); color: color-mix(in srgb, currentColor 70%, transparent); }
+.weigh-f input { width: 90px; font: 600 18px/1.2 var(--mono, var(--ui)); padding: 6px 8px; background: transparent; color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 6px; }

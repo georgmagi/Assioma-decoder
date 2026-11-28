@@ -1218,9 +1218,13 @@ function drawEftp(prog, s) {
 // --------------------------------------------------------------------------- summary: conditions,
 // durability, the Fitness check and the workout's targets (checks.py, ride_summary._workout_steps)
 function renderEnv(d) {                          // the room, only when the thermometer measured it
-  const e = d.env || {}, el = $("sum-env");
-  el.hidden = !(e.measured && e.temp_c != null);
-  el.innerHTML = el.hidden ? "" : `<span class="sum-env-lab">Room</span> ${e.temp_c.toFixed(1)} °C${e.rh_pct != null ? ` · ${fmt(e.rh_pct)} %` : ""}`;
+  const e = d.env || {}, el = $("sum-env"), w = d.sweat, parts = [];
+  if (e.measured && e.temp_c != null) parts.push(`<span class="sum-env-lab">Room</span> ${e.temp_c.toFixed(1)} °C${e.rh_pct != null ? ` · ${fmt(e.rh_pct)} %` : ""}`);
+  if (w) parts.push(`<span class="sum-env-lab">Sweat</span> ${w.loss_kg > 0 ? "−" : "+"}${Math.abs(w.loss_kg).toFixed(1)} kg (${Math.abs(w.loss_pct).toFixed(1)} %)` +
+    (w.rate_l_h != null ? ` · ${w.rate_l_h.toFixed(2)} l/h, drank ${w.drank_l.toFixed(1)} l` : ""));
+  el.hidden = !parts.length;
+  el.innerHTML = parts.join(" &nbsp; ");
+  el.title = w ? `Weighed ${w.before} → ${w.after} kg. Sweat rate = (weight lost + drunk) / ${w.hours} h. Under 1 % lost: enough; 1-2 %: fine; over 2 %: drink more` : "Measured by the room thermometer during the ride";
 }
 function renderDurability(d) {
   const x = d.durability;

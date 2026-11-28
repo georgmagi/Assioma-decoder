@@ -950,8 +950,15 @@ function chimeInto(ac, out, t0) {
 }
 $("nudge-test").addEventListener("click", (e) => { e.currentTarget.blur(); nudge(true); });
 $("watch-done").addEventListener("click", (e) => { e.currentTarget.blur(); $("watchrem").hidden = true; act("watch_done"); });
-$("weigh-done").addEventListener("click", (e) => { e.currentTarget.blur(); $("weighrem").hidden = true; act("weigh_done"); });
-$("weighpre-done").addEventListener("click", (e) => { e.currentTarget.blur(); $("weighpre").hidden = true; act("weigh_before_done"); });
+const weighNum = (id) => { const v = parseFloat(String($(id).value).replace(",", ".")); return Number.isFinite(v) ? v : null; };
+$("weigh-done").addEventListener("click", (e) => {
+  e.currentTarget.blur(); $("weighrem").hidden = true;
+  act("weigh_done", { kg: weighNum("weigh-kg"), sugar: weighNum("weigh-sugar"), water: weighNum("weigh-water") });
+  for (const id of ["weigh-kg", "weigh-sugar", "weigh-water"]) $(id).value = "";
+});
+$("weighpre-done").addEventListener("click", (e) => {
+  e.currentTarget.blur(); $("weighpre").hidden = true; act("weigh_before_done", weighNum("weighpre-kg")); $("weighpre-kg").value = "";
+});
 // browsers may hold audio until a click: any click or key unlocks it for the rest of the session
 for (const ev of ["pointerdown", "keydown"])
   addEventListener(ev, () => { try { (S.ac || (S.ac = new AudioContext())).resume(); } catch (e) {} }, { once: true });

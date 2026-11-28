@@ -64,6 +64,12 @@ DYN_KEYS = ["rider_position"] + [f"{m}_{side}{unit}" for side in ("left", "right
 AUTOSTART_S = 3             # pedalling this long on the home screen starts a ride
 QUICK_S = 60                # a ride shorter than this is a test: Stop puts it in rides/discarded/ without asking
 WEIGH_S = 45 * 60          # rides this long end with a "weigh yourself" card (sweat rate: before vs after)
+BOTTLE_L = 0.5             # one bottle on the weigh-in card, litres
+
+
+def _num(v, lo, hi):
+    """A typed-in number inside [lo, hi], else None."""
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else None
 REARM_S = 5                 # after a ride, auto-start waits until the pedals were still this long
 
 
@@ -132,6 +138,7 @@ class Engine(threading.Thread):
         self.dialog = None                   # ride: None | "finish" | "discard"; home/summary: None | "delete"
         self.watch_todo = False              # "start the activity on your watch" card, until he presses Done
         self.weigh_after = False             # "weigh yourself now" after a ride of WEIGH_S+ (sweat check), until Done
+        self.weigh_ride = None               # the ride that card is for
         self.weigh_before_day = None         # the day he pressed Done on (or rode past) the before-ride weigh-in card
         self.delete_id: Optional[str] = None # the ride the delete dialog is about
         self.rides_version = 0               # bumped when rides are saved or deleted: the page reloads its list
@@ -229,10 +236,26 @@ class Engine(threading.Thread):
             self._sync_reload(arg)
         elif name == "prefs" and isinstance(arg, dict):
             self._prefs(arg)
-        elif name == "weigh_done":                       # the after-ride weigh-in card
+        elif name == "weigh_done":                       # the after-ride weigh-in card: kg after, bottles drunk
             self.weigh_after = False
+            if isinstance(arg, dict) and self.weigh_ride and rs.find_ride(self.out_dir, self.weigh_ride):
+                kg, sug, wat = (_num(arg.get(k), lo, hi) for k, lo, hi in (("kg", 35, 150), ("sugar", 0, 20), ("water", 0, 20)))
+                upd = {"weight_after": kg} if kg is not None else {}
+                if sug is not None or wat is not None:
+                    upd["drank_l"] = round(BOTTLE_L * ((sug or 0) + (wat or 0)), 2)
+                if upd:
+                    rs.save_meta(self.out_dir, self.weigh_ride, upd)
+                    self.rides_version += 1
         elif name == "weigh_before_done":                # the before-ride one, on Home, once a day
-            self.weigh_before_day = date.today().isoformat()
+            day = date.today().isoformat()
+            self.weigh_before_day = day
+            kg = _num(arg, 35, 150)
+            if kg is not None:                           # kept by day: the trend on Progress, and the ride's "before"
+                log = dict(self.settings.get("weigh_log") or {})
+                log[day] = kg
+                self.settings["weigh_log"] = dict(sorted(log.items())[-400:])
+                if self.settings_path:
+                    save_settings(self.settings_path, self.settings)
         elif name == "nav" and self.screen in PAGES + ("summary",) and arg in PAGES and self.dialog is None:
             self.screen, self.summary_id = arg, None
         elif self.screen in ("stats", "summary") and name in ("delete", "back", "delete_confirm"):
@@ -897,6 +920,9 @@ class Engine(threading.Thread):
             status, link = view("hr")
             if status.startswith("connected"):
                 m["hr_strap"] = {"name": status.split(": ", 1)[-1], "link": link}
+        pre = (self.settings.get("weigh_log") or {}).get(date.today().isoformat())
+        if pre:
+            m["weight_before"] = pre                               # this morning's weigh-in: the sweat check
         if self._wo_meta:
             m["workout"] = {**self._wo_meta, "log": self.step_log}
             if self.settings.get("power_match", True) and self.pm_k != 1.0:
@@ -978,6 +1004,7 @@ class Engine(threading.Thread):
         ride_id = os.path.basename(s.base)
         self.worker.log(f"ride saved: {ride_id}")
         self.weigh_after = len(s.seconds) >= WEIGH_S
+        self.weigh_ride = ride_id                  # where the after-ride weight and bottles go
         self.rides_version += 1
         try:                                       # the ride list's entry, ready before it's asked for
             info = rs.short(rs.summarize(rs.load(s.base + rs.SUFFIX), self.settings.get("ftp"), None,

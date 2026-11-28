@@ -35,7 +35,7 @@ ZONES = [(0.55, "Z1"), (0.75, "Z2"), (0.90, "Z3"), (1.05, "Z4"), (1.20, "Z5"), (
 # Z5 above 90 %
 HR_ZONES = [(0.60, "Z1"), (0.70, "Z2"), (0.80, "Z3"), (0.90, "Z4"), (float("inf"), "Z5")]
 TEXT = {"time", "rider_position", "rr_ms"}
-SUMMARY_VERSION = 15                    # bump when the cached short summary changes
+SUMMARY_VERSION = 16                    # bump when the cached short summary changes
 
 
 def load(path: str) -> list[dict]:
@@ -286,6 +286,7 @@ def summarize(rows: list[dict], ftp: Optional[float] = None, max_hr: Optional[fl
         "mmp": eftp.mmp(power),
         "env": {"temp_c": (meta or {}).get("temp_c"), "rh_pct": (meta or {}).get("rh_pct"),
                 "measured": bool((meta or {}).get("room"))},
+        "sweat": sweat(meta, len(rows)),                     # weighed before and after: the sweat rate
         "durability": checks.durability(rows),
         "warmup": checks.warmup(rows),                         # heart rate at 125 W early on (checks.py)
         "hr_model": checks.hr_model(rows),                     # HR at 150 W, its time constant (checks.py)
@@ -530,7 +531,7 @@ def _write_json(path: str, obj, gz: bool = False) -> None:
             pass
 
 
-FULL_V = 3                                    # bump when the full summary changes (with SUMMARY_VERSION)
+FULL_V = 4                                    # bump when the full summary changes (with SUMMARY_VERSION)
 
 
 def summary_cached(folder: str, ride_id: str, ftp=None, max_hr=None, w_prime=None) -> Optional[dict]:
@@ -569,6 +570,21 @@ def load_meta(folder: str, ride_id: str) -> dict:
         return m if isinstance(m, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def sweat(meta: Optional[dict], seconds: int) -> Optional[dict]:
+    """Weight before and after the ride plus what he drank: weight lost, % of body weight and the
+    sweat rate (litres an hour, 1 kg = 1 l). None until both weights are in."""
+    m = meta or {}
+    pre, post = m.get("weight_before"), m.get("weight_after")
+    if not pre or not post or seconds <= 0:
+        return None
+    drank = m.get("drank_l")
+    loss = pre - post
+    out = {"before": pre, "after": post, "loss_kg": round(loss, 2), "loss_pct": round(100 * loss / pre, 1),
+           "drank_l": drank, "hours": round(seconds / 3600, 2)}
+    out["rate_l_h"] = round((loss + drank) / (seconds / 3600), 2) if drank is not None else None
+    return out
 
 
 def save_meta(folder: str, ride_id: str, update: dict) -> dict:

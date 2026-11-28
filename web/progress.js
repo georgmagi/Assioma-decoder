@@ -552,6 +552,8 @@ function drawGoal() {
     : [`Goal date ${day(g.goal_date)} has passed`, ""]);
   if (g.test_pace) ev.push([`Your last two ramp tests (${day(g.test_pace.from)} → ${day(g.test_pace.to)})`, `+${fmt(g.test_pace.w)} W, ${g.test_pace.w_week.toFixed(1)} W a week`]);
   if (g.eftp_wkg != null) ev.push(["eFTP", `${g.eftp_wkg.toFixed(2)} W/kg`]);
+  if (g.weigh) ev.push([`Weight, last 7 days (${g.weigh.n} weigh-in${g.weigh.n === 1 ? "" : "s"})`,
+    `${g.weigh.avg7.toFixed(1)} kg` + (g.weigh.change != null ? ` · ${g.weigh.change > 0 ? "+" : g.weigh.change < 0 ? "−" : "±"}${Math.abs(g.weigh.change).toFixed(1)} vs the week before` : "")]);
   $("goal-ev").innerHTML = ev.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join("");
   $("goal-note").textContent = (g.goal_date ? "" : "Set a goal date on Home to see the pace it needs. ") +
     "Each day in W/kg with that day's FTP and weight. The pace between tests is what happened, not a forecast: the first months' gains come fastest. " +

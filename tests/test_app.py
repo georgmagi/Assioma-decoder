@@ -963,3 +963,32 @@ def test_before_ride_weigh_in_shows_on_home_once_a_day(tmp_path):
     _ride(e2, 5)                                    # riding without pressing Done: it goes away too
     e2._do("stop"); e2._do("save"); e2._do("home")
     assert e2._snapshot()["weigh_before"] is False
+
+
+def test_weigh_ins_give_the_ride_a_sweat_rate(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "WEIGH_S", 60)
+    e = _engine(tmp_path)
+    e._do("weigh_before_done", 75.4)
+    assert e.settings["weigh_log"][date.today().isoformat()] == 75.4
+    _ride(e, 90); e._do("stop"); e._do("save")
+    rid = e.weigh_ride
+    assert rs.load_meta(e.out_dir, rid)["weight_before"] == 75.4
+    e._do("weigh_done", {"kg": 74.6, "sugar": 1, "water": 0.5})
+    m = rs.load_meta(e.out_dir, rid)
+    assert m["weight_after"] == 74.6 and m["drank_l"] == 0.75
+    w = rs.sweat(m, 3600)
+    assert w["loss_kg"] == 0.8 and w["rate_l_h"] == 1.55 and w["loss_pct"] == 1.1
+
+
+def test_weigh_in_ignores_nonsense():
+    assert app._num("75", 35, 150) is None and app._num(True, 0, 20) is None and app._num(500, 35, 150) is None
+    assert rs.sweat({"weight_before": 75}, 3600) is None
+
+
+def test_weigh_trend_week_against_week():
+    import training
+    t = date(2026, 12, 10)
+    s = {"weigh_log": {"2026-12-09": 75.0, "2026-12-07": 75.4, "2026-12-01": 76.0}}
+    w = training.weigh_trend(s, t)
+    assert w["avg7"] == 75.2 and w["n"] == 2 and w["prev7"] == 76.0 and w["change"] == -0.8
+    assert training.weigh_trend({}, t) is None

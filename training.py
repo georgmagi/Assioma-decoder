@@ -113,13 +113,27 @@ def _at(history: Optional[list], day: str):
     return out
 
 
+def weigh_trend(settings: dict, today: date) -> Optional[dict]:
+    """The before-ride weigh-ins (settings weigh_log, by day): the last 7 days' average beside the
+    7 days before, so a single morning's water doesn't read as a change."""
+    log = settings.get("weigh_log") or {}
+    def avg(d0: int, d1: int):
+        v = [kg for d, kg in log.items() if d0 <= (today - date.fromisoformat(d)).days < d1]
+        return (sum(v) / len(v), len(v)) if v else (None, 0)
+    (a, n), (b, m) = avg(0, 7), avg(7, 14)
+    if a is None:
+        return None
+    return {"avg7": round(a, 1), "n": n, "prev7": round(b, 1) if b is not None else None, "n_prev": m,
+            "change": round(a - b, 1) if b is not None else None}
+
+
 def goal(settings: dict, eftp_hist: dict, today: date) -> dict:
     """Your W/kg goal: FTP and eFTP in W/kg over time (each day with that day's FTP and weight), the
     watts the goal needs at today's weight, and the pace: watts a week still needed up to the goal
     date, beside the pace between your last two tests (a fact, not a forecast: early gains come fastest)."""
     kg, g, gd = settings.get("weight_kg"), settings.get("goal_wkg") or 4.0, settings.get("goal_date")
     if not kg:
-        return {"need_weight": True, "goal_wkg": g}
+        return {"need_weight": True, "goal_wkg": g, "weigh": weigh_trend(settings, today)}
     weights = settings.get("weight_history") or [["0001-01-01", kg]]
     ftps = settings.get("ftp_history") or ([["0001-01-01", settings["ftp"]]] if settings.get("ftp") else [])
     ftp = settings.get("ftp")
@@ -130,6 +144,7 @@ def goal(settings: dict, eftp_hist: dict, today: date) -> dict:
            "eftp": [[s["day"], s["ftp"] / _at(weights, s["day"]), s["method"]] for s in eftp_hist.get("series", [])]}
     cur = eftp_hist.get("current")
     out["eftp_wkg"] = cur["ftp"] / kg if cur else None
+    out["weigh"] = weigh_trend(settings, today)
     if gd and ftp:
         days = (date.fromisoformat(gd) - today).days
         out["days_left"] = days
