@@ -30,22 +30,28 @@
 </nav>
 
 <div class="screen preride" id="scr-preride" hidden>
-  <section class="panel pre-wo">
-    <div class="panel-head"><h2 id="pre-name">Free ride</h2><output class="readout" id="pre-len"></output></div>
+  <header class="pre-head">
+    <button class="pre-back" id="pre-back" title="Back (Esc)">← Back</button>
+    <div class="pre-title"><small id="pre-kicker">Next ride</small><h1 id="pre-name">Free ride</h1></div>
+    <dl class="pre-facts" id="pre-facts"></dl>
+  </header>
+  <section class="panel pre-wo" id="pre-wo">
     <div class="pre-prof"><canvas id="pre-profile"></canvas></div>
   </section>
-  <section class="panel pre-list">
-    <label class="pre-row"><span class="pre-n">1</span><span class="pre-t"><b>Weigh yourself</b><small>Underwear, after the toilet. The weight after the ride is compared with this.</small></span>
-      <span class="pre-in"><input id="pre-kg" type="number" min="35" max="150" step="0.1" inputmode="decimal"><span>kg</span></span></label>
-    <label class="pre-row"><span class="pre-n">2</span><span class="pre-t"><b>Start the watch</b><small>Indoor Bike on the fenix, pedals and strap</small></span>
-      <span class="pre-in"><input id="pre-watch" type="checkbox"><span>started</span></span></label>
-    <div class="pre-row"><span class="pre-n">3</span><span class="pre-t"><b>Bottles and fan</b><small id="pre-fuel">Sugar bottle mixed, water for rinsing, fan on</small></span></div>
+  <section class="pre-check">
+    <label class="pre-item" id="pre-i-kg">
+      <small>Weight before</small>
+      <span class="pre-kgbox"><input id="pre-kg" type="number" min="35" max="150" step="0.1" inputmode="decimal" placeholder="--"><span>kg</span></span>
+      <em>underwear, after the toilet</em>
+    </label>
+    <button class="pre-item pre-tog" id="pre-watch" aria-pressed="false">
+      <small>Watch</small><b><i></i><span>Start Indoor Bike</span></b><em>fenix: pedals and strap</em>
+    </button>
+    <button class="pre-item pre-tog" id="pre-bottles" aria-pressed="false">
+      <small>Bottles and fan</small><b><i></i><span id="pre-bottles-t">Ready?</span></b><em id="pre-fuel">sugar bottle, rinse water, fan on</em>
+    </button>
+    <button class="btn go pre-start" id="pre-start" title="Start recording (Space)">Start ride</button>
   </section>
-  <div class="pre-go">
-    <button class="btn" id="pre-back">Back</button>
-    <span class="pre-hint"></span>
-    <button class="btn primary" id="pre-start">Start ride</button>
-  </div>
 </div>
 
 <div class="screen home" id="scr-home" hidden>

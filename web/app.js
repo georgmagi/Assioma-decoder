@@ -661,7 +661,7 @@ function roomText(r) {
 
 function renderBar(s) {
   const box = $("sensors");
-  box.hidden = s.screen !== "ride" && !s.error && !s.notice;     // the pages have the Connections pane on Home
+  box.hidden = s.screen !== "ride" && s.screen !== "preride" && !s.error && !s.notice;     // the pages have the Connections pane on Home
   // every sensor, always: a dot per state (connected, looking, not found, not used) and its name
   const items = s.devices ? [["Pedals", "pedals", true], ["Strap", "hr", s.settings.hr], ["Trainer", "trainer", s.settings.trainer]]
     .map(([label, key, used]) => {
@@ -872,7 +872,7 @@ function showScreen(name) {
   for (const n of ["home", "plan", "workouts", "stats", "preride", "ride", "summary"]) $("scr-" + n).hidden = n !== name;
   // the top bar on the pages; a ride (and a ride's summary) has the whole window
   const page = ["home", "plan", "workouts", "stats"].includes(name);
-  document.body.classList.toggle("page", page);
+  document.body.classList.toggle("page", page || name === "preride");   // preride: the pages' look, the sensors below
   $("topnav").hidden = !page && name !== "summary";
   for (const b of $("topnav").querySelectorAll("button[data-page]"))
     b.classList.toggle("on", b.dataset.page === (name === "summary" ? S.snap?.back_to : name));
@@ -1266,18 +1266,79 @@ document.addEventListener("keydown", (e) => {
 poll();
 requestAnimationFrame(frame);
 
-// ---- the pre-ride screen (Start ride): the workout's profile, the weight before, the watch; then Start
-const preVals = () => ({ kg: weighNum("pre-kg"), watch: $("pre-watch").checked });
+// ---- the pre-ride screen (Start ride): the workout as it will be ridden, then weight, watch, bottles; Start
+const preOn = (id) => $(id).getAttribute("aria-pressed") === "true";
+const preVals = () => ({ kg: weighNum("pre-kg"), watch: preOn("pre-watch") });
 let PRE_DRAWN = null;
+function preReset() { $("pre-kg").value = ""; for (const id of ["pre-watch", "pre-bottles"]) $(id).setAttribute("aria-pressed", "false"); PRE_DRAWN = null; }
 function renderPreride(s) {
   if (!WO.list) loadWorkouts();
   const w = WO.list && s.workout_id ? WO.list.find((x) => x.id === s.workout_id) : null;
+  const ftp = s.settings.ftp, e = w && w.estimate;
   $("pre-name").textContent = w ? w.name : "Free ride";
-  $("pre-len").textContent = w ? `${Math.round(w.total / 60)} min` : "";
-  const key = `${w ? w.id : "-"}:${$("pre-profile").clientWidth}`;
-  if (PRE_DRAWN !== key) { PRE_DRAWN = key; drawProfile($("pre-profile"), w && w.steps ? w.steps : [], {}); }
-  $("scr-preride").querySelector(".pre-wo").hidden = !w;
+  $("pre-kicker").textContent = w ? "Next ride" : "No workout · ride as you like";
+  const hm = (sec) => `${Math.floor(sec / 3600)}:${String(Math.round(sec / 60) % 60).padStart(2, "0")}`;
+  $("pre-facts").innerHTML = w ? [
+    ["Time", hm(w.total), "h"], e && ["Average", fmt(e.avg_w), "W"], e && ["IF", e.if.toFixed(2), ""],
+    e && ["Load", fmt(e.tss), "TSS"], e && ["Work", fmt(e.kj), "kJ"],
+  ].filter(Boolean).map(([k, v, u]) => `<div><dt>${k}</dt><dd>${v}<span>${u}</span></dd></div>`).join("") : "";
+  $("pre-wo").hidden = !w;
+  const key = `${w ? w.id : "-"}:${ftp}:${$("pre-profile").clientWidth}:${THEME}`;
+  if (w && PRE_DRAWN !== key) { PRE_DRAWN = key; drawPreProfile($("pre-profile"), w.steps || [], ftp); }
+  const hrs = w ? w.total / 3600 : 0;
+  $("pre-fuel").textContent = hrs >= 1.25 ? `about ${Math.ceil(hrs)} sugar bottles, rinse water, fan on` : "a bottle of water, fan on";
 }
-$("pre-back").addEventListener("click", (e) => { e.currentTarget.blur(); act("back"); $("pre-kg").value = ""; $("pre-watch").checked = false; });
-$("pre-start").addEventListener("click", (e) => { e.currentTarget.blur(); act("start", preVals()); $("pre-kg").value = ""; $("pre-watch").checked = false; PRE_DRAWN = null; });
-window.addEventListener("resize", () => { PRE_DRAWN = null; });
+// the workout's profile with its watts: zone colours, a watt scale on the left, the clock below
+function drawPreProfile(cv, steps, ftp) {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const L = 44, B = 22, T = 18, pw = W - L - 4, ph = H - B - T;
+  const total = steps.reduce((a, s) => a + s[0], 0) || 1;
+  const peak = Math.max(0.8, ...steps.map((s) => Math.max(s[1] ?? 0.3, s[2] ?? 0.3)));
+  const top = Math.ceil((peak * 1.12) * 10) / 10;
+  const X = (t) => L + (t / total) * pw, Y = (f) => T + ph - (f / top) * ph;
+  const cs = getComputedStyle(document.body), grid = cs.getPropertyValue("--grid") || "#1b1f25", dim = cs.getPropertyValue("--dim") || "#7c8490";
+  ctx.font = "500 12px 'Barlow Semi Condensed', sans-serif"; ctx.textBaseline = "middle";
+  // watt lines every 50 W (or 100 W when tall)
+  if (ftp) {
+    const stepW = top * ftp > 400 ? 100 : 50;
+    for (let w = stepW; w < top * ftp; w += stepW) {
+      const y = Y(w / ftp);
+      ctx.strokeStyle = grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, Math.round(y) + 0.5); ctx.lineTo(W - 4, Math.round(y) + 0.5); ctx.stroke();
+      ctx.fillStyle = dim; ctx.textAlign = "right"; ctx.fillText(`${w}`, L - 8, y);
+    }
+  }
+  // the steps
+  let t = 0;
+  for (const [dur, lo, hi] of steps) {
+    const x0 = X(t), x1 = X(t + dur), a = lo ?? 0.3, b = hi ?? lo ?? 0.3;
+    const col = lo == null ? "#4a515a" : zoneColour((a + b) / 2), xe = Math.max(x0 + 1, x1 - 1);
+    ctx.fillStyle = col; ctx.globalAlpha = THEME === "lcd" ? 0.5 : 0.28;      // a quiet fill, the target as a line
+    ctx.beginPath(); ctx.moveTo(x0, Y(0)); ctx.lineTo(x0, Y(a)); ctx.lineTo(xe, Y(b)); ctx.lineTo(xe, Y(0)); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x0, Y(a)); ctx.lineTo(xe, Y(b)); ctx.stroke();
+    // its watts on top, when the step is wide enough to carry them
+    if (ftp && lo != null && x1 - x0 > 46) {
+      ctx.fillStyle = cs.getPropertyValue("--fg") || "#e6e8eb"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.font = "600 14px 'Barlow Semi Condensed', sans-serif";
+      ctx.fillText(lo === hi ? `${Math.round(lo * ftp)} W` : `${Math.round(lo * ftp)}–${Math.round(hi * ftp)}`, (x0 + x1) / 2, Math.min(Y(a), Y(b)) - 4);
+      ctx.font = "500 12px 'Barlow Semi Condensed', sans-serif"; ctx.textBaseline = "middle";
+    }
+    t += dur;
+  }
+  // the clock: a tick every 15/30/60 min
+  const every = total > 2.5 * 3600 ? 1800 : total > 3600 ? 900 : total > 1200 ? 300 : 60;
+  ctx.fillStyle = dim; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let s = 0; s <= total + 1; s += every) {
+    const x = X(s), m = Math.round(s / 60);
+    ctx.fillText(m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` : `${m}′`, Math.min(Math.max(x, L + 10), W - 14), T + ph + 6);
+  }
+}
+for (const id of ["pre-watch", "pre-bottles"])
+  $(id).addEventListener("click", (e) => { const b = e.currentTarget; b.setAttribute("aria-pressed", String(!preOn(id))); b.blur(); });
+$("pre-back").addEventListener("click", (e) => { e.currentTarget.blur(); act("back"); preReset(); });
+$("pre-start").addEventListener("click", (e) => { e.currentTarget.blur(); act("start", preVals()); preReset(); });
+window.addEventListener("resize", () => { PRE_DRAWN = null; if (S.snap?.screen === "preride") renderPreride(S.snap); });
