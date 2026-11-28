@@ -1446,3 +1446,11 @@ body.page .bar .ride-ctl { display: none; }
 .pre-tog:hover { filter: brightness(1.1); }
 .pre-tog:focus-visible, .pre-start:focus-visible { outline: 2px solid var(--power); outline-offset: 2px; }
 .pre-start { font: 600 22px/1 var(--ui); min-height: 118px; margin: 0; align-self: stretch; border-radius: var(--rp); }
+
+/* Finished blocks stay accessible without taking space above the current plan. */
+.pl-archive { border-top: 1px solid var(--grid); margin-top: 12px; }
+.pl-archive > summary { cursor: pointer; padding: 16px 12px; font: 500 13px var(--ui); color: var(--dim); }
+.pl-archive > summary span { margin-left: 14px; font: 400 11px var(--mono); color: var(--faint); }
+.pl-archive > summary:hover, .pl-archive[open] > summary { color: var(--fg); }
+.pl-archive > summary:focus-visible { outline: 1px solid var(--power); outline-offset: -1px; }
+.pl-archive > .pl-block { margin-top: 12px; }

@@ -19,10 +19,14 @@ async function showPlan(s) {
   renderPlan();
 }
 
+function planBlockSets(d, today) {
+  return { visible: d.blocks.filter(b => b.end >= today), completed: d.blocks.filter(b => b.end < today) };
+}
 function renderPlan() {
   const d = PLAN.data;
   if (!d) return;
-  const a = dayOf(d.start), b = dayOf(d.end);
+  const visible = planBlockSets(d, isoOf(new Date())).visible;
+  const a = dayOf(visible[0]?.start || d.start), b = dayOf(d.end);
   $("pl-range").textContent = `${SHORT_DAY.format(a)} – ${SHORT_DAY.format(b)}`;
   drawPlanChart(d);
   renderPlanGrid(d);
@@ -41,7 +45,7 @@ function drawPlanChart(d) {
   if (!days.length) { laneChart($("pl-chart"), 280, [], 0, 1); return; }
   const lastF = fc.days.length - 1;
   const end = lastF >= 0 ? { ctl: fc.ctl[lastF], atl: fc.atl[lastF], tsb: fc.tsb[lastF], day: fc.days[lastF] } : null;
-  $("pl-readout").innerHTML = end ? `end of ${d.blocks && d.blocks.length > 1 ? "the plan" : "block"} (${SHORT_DAY.format(dayOf(end.day))}): fitness <b>${fmt(end.ctl)}</b> · fatigue <b>${fmt(end.atl)}</b> · form <b>${end.tsb > 0 ? "+" : ""}${fmt(end.tsb)}</b>` : "";
+  $("pl-readout").innerHTML = end ? `${end.day < d.end ? "scheduled through" : "end of the plan"} (${SHORT_DAY.format(dayOf(end.day))}): fitness <b>${fmt(end.ctl)}</b> · fatigue <b>${fmt(end.atl)}</b> · form <b>${end.tsb > 0 ? "+" : ""}${fmt(end.tsb)}</b>` : "";
   const today = A.days.length ? A.ctl[A.ctl.length - 1] : 0;
   $("pl-note").textContent = end ? `Fitness ${end.ctl >= today ? "+" : ""}${fmt(end.ctl - today)} by then. ${formWord(end.tsb)[0].toUpperCase() + formWord(end.tsb).slice(1)} at the end. ` +
     "Solid lines and filled bars: what happened; dashed lines and outlined bars: the plan, if ridden as written (each workout's TSS at your current FTP)." : "Plan some days to see the forecast.";
@@ -56,7 +60,7 @@ function drawPlanChart(d) {
   const { ctx, X } = ch, [L1, L2] = ch.lanes;
   const x = (iso) => X(dayOf(iso).getTime());
   // the block, shaded; today as a line
-  (d.blocks || [{ start: d.start, end: d.end }]).forEach((b, i) => {          // each block shaded, every other one lighter
+  (d.blocks || [{ start: d.start, end: d.end }]).filter(b => b.start <= days.at(-1) && b.end >= days[0]).forEach((b, i) => {          // each block shaded, every other one lighter
     ctx.fillStyle = lcd ? `rgba(27,30,25,${i % 2 ? 0.03 : 0.07})` : blend(C.power, C.panel, i % 2 ? 0.96 : 0.92);
     ctx.fillRect(x(b.start), L1.top, x(b.end) - x(b.start) + 1, L2.top + L2.h - L1.top);
     ctx.fillStyle = C.dim; ctx.textAlign = "left"; ctx.font = "11px 'Barlow Semi Condensed', 'IBM Plex Sans', sans-serif";
@@ -103,8 +107,9 @@ function entryText(e) {
 function renderPlanGrid(d) {
   const today = isoOf(new Date());
   const head = WEEKDAYS.map((w) => `<div class="pl-h">${w}</div>`).concat(`<div class="pl-h">Week</div>`).join("");
-  const html = d.blocks.map((blk) => {
-    const cells = [];
+  const { visible, completed } = planBlockSets(d, today);
+  const blockHtml = (blk) => {
+    const cells = [], scheduled = d.days.slice(blk.first, blk.first + blk.count).some(x => x.entry);
     d.days.slice(blk.first, blk.first + blk.count).forEach((x, j) => {
       const dd = dayOf(x.day), isToday = x.day === today, past = x.day < today;
       const st = { done: `done ${fmt(x.done_tss)}`, missed: "missed", extra: `extra ${fmt(x.done_tss)}`, today: "today" }[x.status] || "";
@@ -116,7 +121,7 @@ function renderPlanGrid(d) {
       if (j % 7 === 6) {
         const w = blk.weeks[Math.floor(j / 7)], tot = w.split.easy + w.split.moderate + w.split.hard;
         const seg = (k, cls) => (w.split[k] ? `<i class="${cls}" style="flex:${w.split[k]}"></i>` : "");
-        cells.push(`<div class="pl-w"><span><b>${hm(w.minutes * 60)}</b></span><span><b>${fmt(w.tss)}</b> TSS${w.done_tss ? ` · done ${fmt(w.done_tss)}` : ""}</span>` +
+        cells.push(!scheduled ? `<div class="pl-w"><span>—</span><span>Not scheduled</span></div>` : `<div class="pl-w"><span><b>${hm(w.minutes * 60)}</b></span><span><b>${fmt(w.tss)}</b> TSS${w.done_tss ? ` · done ${fmt(w.done_tss)}` : ""}</span>` +
           (tot ? `<div class="mix-bar">${seg("easy", "easy")}${seg("moderate", "mod")}${seg("hard", "hard")}</div>` +
                  `<span>${Math.round((100 * w.split.easy) / tot)}% easy · ${Math.round((100 * w.split.hard) / tot)}% hard</span>` : "") + `</div>`);
       }
@@ -124,17 +129,18 @@ function renderPlanGrid(d) {
     const now = blk.start <= today && today <= blk.end, last = blk.n === d.blocks.length;
     const bhead = `<div class="pl-bhead"><h2>Block ${blk.n}</h2>` +
       `<span class="sub">${SHORT_DAY.format(dayOf(blk.start))} – ${SHORT_DAY.format(dayOf(blk.end))} · ${blk.weeks_n} weeks${now ? " · now" : blk.start > today ? "" : " · done"}</span>` +
-      `<span class="readout"><b>${hm(blk.minutes * 60)}</b> · <b>${fmt(blk.tss)}</b> TSS${blk.done_tss ? ` · done ${fmt(blk.done_tss)}` : ""}</span>` +
+      `<span class="readout">${scheduled ? `<b>${hm(blk.minutes * 60)}</b> · <b>${fmt(blk.tss)}</b> TSS${blk.done_tss ? ` · done ${fmt(blk.done_tss)}` : ""}` : "Not scheduled yet"}</span>` +
       `</div>`;
     return `<div class="pl-block">${bhead}<div class="pl-grid">${head}${cells.join("")}</div></div>`;
-  }).join("");
-  const box = $("pl-grid");
-  box.innerHTML = html;
-  box.querySelectorAll(".pl-d").forEach((b) => {
-    const x = d.days.find((y) => y.day === b.dataset.day);
-    const cv = b.querySelector("canvas");
-    if (cv && x.steps) drawProfile(cv, x.steps);
+  };
+  const box = $("pl-grid"), wasOpen = box.querySelector(".pl-archive")?.open;
+  box.innerHTML = visible.map(blockHtml).join("") + (completed.length ? `<details class="pl-archive"${wasOpen ? " open" : ""}><summary>Completed blocks <span>${completed.length} · show history</span></summary>${completed.map(blockHtml).join("")}</details>` : "");
+  const drawProfiles = () => box.querySelectorAll(".pl-d").forEach((b) => {
+    const x = d.days.find((y) => y.day === b.dataset.day), cv = b.querySelector("canvas");
+    if (cv && x.steps && cv.clientWidth) drawProfile(cv, x.steps);
   });
+  drawProfiles();
+  box.querySelector(".pl-archive")?.addEventListener("toggle", drawProfiles);
 
 }
 

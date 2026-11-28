@@ -186,7 +186,7 @@ def overview(plan: dict, library: dict, rides: list, ftp: Optional[float], today
     """Everything the Plan page shows: each day (planned workout, its estimate, what was ridden),
     the weeks, and the fitness / fatigue / form forecast through the end of the block."""
     actual = training.daily_tss(rides)
-    days, weeks, out_blocks = [], [], []
+    days, weeks, out_blocks, forecast_days = [], [], [], []
     bs = blocks(plan)
     for n, b in enumerate(bs, 1):
         first = len(days)
@@ -194,6 +194,8 @@ def overview(plan: dict, library: dict, rides: list, ftp: Optional[float], today
         for k in range((bend - bstart).days + 1):
             days.append(_day(plan, bstart + timedelta(days=k), library, actual, ftp, today))
         bdays = days[first:]
+        if any(d.get("entry") for d in bdays):
+            forecast_days = days[:]     # an empty future block is unscheduled, not weeks of rest
         bweeks = _weeks(bdays)
         weeks += bweeks
         out_blocks.append({"n": n, "start": b["start"], "end": bend.isoformat(), "weeks_n": b["weeks"],
@@ -201,7 +203,7 @@ def overview(plan: dict, library: dict, rides: list, ftp: Optional[float], today
                            "minutes": sum(w["minutes"] for w in bweeks), "tss": sum(w["tss"] for w in bweeks),
                            "done_tss": sum(w["done_tss"] for w in bweeks)})
     return {"start": bs[0]["start"], "end": out_blocks[-1]["end"], "weeks_n": sum(b["weeks"] for b in bs), "days": days,
-            "weeks": weeks, "blocks": out_blocks, "forecast": forecast(rides, days, today)}
+            "weeks": weeks, "blocks": out_blocks, "forecast": forecast(rides, forecast_days, today)}
 
 
 def _day(plan: dict, d: date, library: dict, actual: dict, ftp, today: date) -> dict:

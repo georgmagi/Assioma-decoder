@@ -91,3 +91,14 @@ def test_a_second_block_follows_the_first_and_removing_it_keeps_its_days():
     assert len(pl2.blocks(p)) == 1 and "2026-11-17" in p["days"]                  # the days stay
     pl2.remove_last_block(p)
     assert len(pl2.blocks(p)) == 1                                                # never the last one
+
+
+def test_empty_future_block_does_not_project_a_month_of_rest():
+    p = {"start": "2026-11-23", "weeks": 4,
+         "days": {"2026-12-20": {"rest": True}}}
+    before = pl.overview(p, LIB, [], 288, date(2026, 11, 28))
+    pl.add_block(p, weeks=4)
+    after = pl.overview(p, LIB, [], 288, date(2026, 11, 28))
+    assert after["end"] == "2027-01-17"
+    assert after["forecast"] == before["forecast"]
+    assert after["forecast"]["plan"]["days"][-1] == "2026-12-20"
