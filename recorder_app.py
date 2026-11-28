@@ -1837,7 +1837,7 @@ def main() -> None:
             time.sleep(0.5)                         # let the page fetch the final state
         else:
             import webview
-            win = webview.create_window("Assioma Recorder", url, width=1360, height=840,
+            win = webview.create_window("Assioma Recorder", url, width=1360, height=840, fullscreen=True,
                                         min_size=(900, 560), background_color="#0b0d10")
             app_mode["window"] = win
             win.events.closing += engine.window_closing
