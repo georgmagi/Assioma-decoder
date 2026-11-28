@@ -79,14 +79,14 @@ PAGES = ("home", "plan", "workouts", "stats")   # the app's pages (top bar); plu
 # ftp and strap are set on the home screen; theme, graph span and the power tile's 3 s mode are
 # remembered from the page (its own browser storage is lost: the port changes every run)
 SETTINGS_DEFAULTS = {"ftp": None, "max_hr": None, "vt1_hr": None, "room_temp": None, "room_rh": None,
-                     "hr": True, "trainer": False, "theme": "dark", "span": 300,
+                     "hr": True, "trainer": False, "theme": "dark", "span": 300, "design": "b",
                      "power3s": False, "hr_lock": None, "autopause": True, "layout": "auto",
                      "ftp_history": None,     # [[from_day, ftp], ...]: each FTP change, so past rides keep theirs
                      "weight_kg": None, "weight_history": None,    # [[from_day, kg], ...]: W/kg on each day
                      "goal_wkg": 4.0, "goal_date": None,           # the goal (training.goal)
                      "power_match": True, "power_match_k": None,   # ERG by the pedals (Engine._power_match)
                      "room_sensor": None}     # the Bluetooth thermometer's address (room.py), learnt when first found
-PREFS = {"theme": ("dark", "lcd"), "layout": ("auto", "intervals", "z2", "free"), "span": (300, 1800, 0), "power3s": (True, False)}
+PREFS = {"design": ("b", "classic"), "theme": ("dark", "lcd"), "layout": ("auto", "intervals", "z2", "free"), "span": (300, 1800, 0), "power3s": (True, False)}
 
 
 def load_settings(path: str) -> dict:

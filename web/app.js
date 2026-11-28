@@ -870,6 +870,10 @@ showLayoutChoice();
 // one screen at a time: home, ride or summary (the Python side decides)
 function showScreen(name) {
   for (const n of ["home", "plan", "workouts", "stats", "preride", "ride", "summary"]) $("scr-" + n).hidden = n !== name;
+  const designB = name === "ride" && typeof rbOn === "function" && rbOn() && !S.snap?.pacing;   // ride_b.js
+  $("scr-rideb").hidden = !designB;
+  if (designB) $("scr-ride").hidden = true;
+  document.body.classList.toggle("design-b", designB);
   // the top bar on the pages; a ride (and a ride's summary) has the whole window
   const page = ["home", "plan", "workouts", "stats"].includes(name);
   document.body.classList.toggle("page", page || name === "preride");   // preride: the pages' look, the sensors below
@@ -1013,7 +1017,9 @@ function apply(s) {
   if (s.screen === "preride") renderPreride(s);
   $("layouts").hidden = s.screen !== "ride";
   renderAlert(s.screen === "ride" && s.ride ? s.alerts || [] : []);
-  if (s.screen === "ride" && s.ride) {
+  if (s.screen === "ride" && s.ride && document.body.classList.contains("design-b")) {
+    rbRender(s);                                                   // the B ride screen (ride_b.js)
+  } else if (s.screen === "ride" && s.ride) {
     renderTiles(s);
     renderWorkout(s);
     renderPace(s.pacing);

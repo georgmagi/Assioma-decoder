@@ -12,6 +12,7 @@
 <title>Assioma Recorder</title>
 <link rel="stylesheet" href="vendor/uPlot.min.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ride_b.css">
 </head>
 <body>
 <nav class="topnav" id="topnav" hidden>
@@ -138,6 +139,72 @@
       </form>
       <p class="hint" id="sync-msg" hidden></p>
     </section>
+  </div>
+</div>
+
+<!-- the ride screen, design B ("technical drawing"): ride_b.js / ride_b.css -->
+<div class="screen rideb" id="scr-rideb" hidden>
+  <div class="rb-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="rb-sheet">
+    <div class="rb-head">
+      <div class="rb-c1"><span class="rb-tag"><b>ASSIOMA</b><span id="rb-date"></span></span></div>
+      <div class="rb-wo" id="rb-wo"></div>
+      <div class="rb-clock"><small class="rb-rec" id="rb-rec">REC</small><small id="rb-left"></small><span id="rb-el">0:00:00</span></div>
+      <div class="rb-band" id="rb-band"><b></b><i></i></div>
+    </div>
+    <div class="rb-sec rb-r rb-cm" style="grid-column:1/5">
+      <span class="rb-tag"><span class="n">01</span><b>POWER</b><span>3 s · W</span></span>
+      <div class="rb-big" id="rb-pw" style="color:var(--rb-pw)"></div>
+      <div class="rb-dims" id="rb-pw-dims"></div>
+    </div>
+    <div class="rb-sec rb-r rb-cm" style="grid-column:5/9">
+      <span class="rb-tag"><span class="n">02</span><b>HEART RATE</b><span>bpm</span></span>
+      <div class="rb-big" id="rb-hr" style="color:var(--rb-hr)"></div>
+      <div class="rb-dims" id="rb-hr-dims"></div>
+    </div>
+    <div class="rb-sec rb-r rb-cm" style="grid-column:9/11">
+      <span class="rb-tag"><span class="n">03</span><b>DFA α1</b></span>
+      <div class="rb-mid" id="rb-a1" style="color:var(--rb-a1)"></div>
+      <div class="rb-dims sm" id="rb-a1-dims"></div>
+      <div class="rb-rows" id="rb-a1-rows"></div>
+    </div>
+    <div class="rb-sec rb-r rb-cm" style="grid-column:11/13">
+      <span class="rb-tag"><span class="n">04</span><b>CADENCE</b></span>
+      <div class="rb-mid" id="rb-cad" style="color:var(--rb-cad)"></div>
+      <div class="rb-dims sm" id="rb-cad-dims"></div>
+      <div class="rb-rows" id="rb-cad-rows"></div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:1/9">
+      <span class="rb-tag"><span class="n">05</span><b>TRACE</b><span class="rb-seg" id="rb-span"><button data-span="300">5 MIN</button><button data-span="1800">30 MIN</button><button data-span="0">RIDE</button></span></span>
+      <div class="rb-legend"><span><i style="color:var(--rb-pw)"></i>power 1 s / 10 s</span><span><i style="color:var(--rb-hr)"></i>heart rate</span><span><i style="color:var(--rb-a1)"></i>α1</span></div>
+      <div class="rb-chart" id="rb-trace"></div>
+    </div>
+    <div class="rb-sec rb-cm rb-ped" style="grid-column:9/13">
+      <span class="rb-tag"><span class="n">06</span><b>PEDALS</b><span>left · right</span></span>
+      <div class="rb-ped-in">
+        <div>
+          <div class="rb-lr"><span class="rb-mid" id="rb-bal-l"></span><span class="rb-pm" id="rb-bal-mid">balance</span><span class="rb-mid" id="rb-bal-r" style="text-align:right"></span></div>
+          <div class="rb-dims sm" id="rb-bal-dims"></div>
+        </div>
+        <div class="rb-feet">
+          <div class="rb-ft"><div class="rb-crank" id="rb-crank-l"></div><div class="rb-rows" id="rb-ped-l"></div></div>
+          <div class="rb-ft"><div class="rb-crank" id="rb-crank-r"></div><div class="rb-rows" id="rb-ped-r"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:1/9">
+      <span class="rb-tag"><span class="n">07</span><b>WORKOUT</b><span id="rb-w-tag"></span></span>
+      <div class="rb-ctl" id="rb-ctl">
+        <span class="rb-seg"><button id="rb-down" title="Intensity −1 %">−</button><span class="rb-int" id="rb-int">100 %</span><button id="rb-up" title="Intensity +1 %">+</button></span>
+        <span class="rb-seg"><button id="rb-erg" title="ERG: the trainer holds the target">ERG</button><button id="rb-match" title="Power match: ERG steers by your pedals">MATCH</button><button id="rb-ceil" title="Trim the target while above VT1">VT1 CAP</button></span>
+        <span class="rb-seg"><button id="rb-skip">SKIP STEP</button><button id="rb-end">END</button></span>
+      </div>
+      <div class="rb-prof" id="rb-prof"></div>
+    </div>
+    <div class="rb-sec rb-cm" style="grid-column:9/13">
+      <span class="rb-tag"><span class="n">08</span><b>RIDE</b><span>so far</span></span>
+      <div class="rb-ride" id="rb-ride"></div>
+    </div>
   </div>
 </div>
 
@@ -549,6 +616,9 @@
     <div class="seg layouts" id="layouts" role="group" aria-label="Ride layout" title="What the ride screen shows big. Auto: from the workout.">
       <button data-layout="auto">Auto</button><button data-layout="intervals">Power</button><button data-layout="z2">Heart</button><button data-layout="free">Dynamics</button>
     </div>
+    <div class="seg designs" id="designs" role="group" aria-label="Ride screen design" title="The ride screen's look">
+      <button data-design="b">B</button><button data-design="classic">Classic</button>
+    </div>
     <div class="seg themes" id="themes" role="group" aria-label="Theme">
       <button data-theme="dark">Dark</button><button data-theme="lcd">LCD</button>
     </div>
@@ -587,5 +657,6 @@
 <script src="workout.js"></script>
 <script src="progress.js"></script>
 <script src="plan.js"></script>
+<script src="ride_b.js"></script>
 </body>
 </html>
