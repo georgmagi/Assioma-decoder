@@ -44,14 +44,13 @@ body.design-b .backdrop { background: rgba(5, 5, 4, .72); backdrop-filter: none;
 body.design-b ::-webkit-scrollbar-thumb { background-color: #3a3833; border-radius: 0; }
 /* the top bar: the sheet's header, pages as numbered tabs, Start ride in ink */
 body.design-b.page { padding: 0 24px 14px; gap: 0; }
-body.design-b .topnav { margin: 0; height: 54px; gap: 0; border-bottom: 1px solid var(--rb-line); counter-reset: tab; display: grid;
+body.design-b .topnav { margin: 0; height: 54px; gap: 0; border-bottom: 1px solid var(--rb-line); display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; }
 body.design-b .topnav .brand { grid-column: 1 / 5; padding-left: 14px; font: 500 10.5px/1 var(--mono); letter-spacing: .04em; color: var(--fg); }
 body.design-b .topnav .brand span { border: 1px solid var(--rb-line2); padding: 3px 5px 2px; }
 body.design-b .topnav .tabs { grid-column: 5 / 9; gap: 22px; padding-left: 14px; }
-body.design-b .topnav .tabs button { counter-increment: tab; border-radius: 0; background: none !important; padding: 6px 0; position: relative;
+body.design-b .topnav .tabs button { border-radius: 0; background: none !important; padding: 6px 0; position: relative;
   font: 400 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-body.design-b .topnav .tabs button::before { content: "0" counter(tab) " "; color: var(--faint); margin-right: 4px; }
 body.design-b .topnav .tabs button.on { color: var(--fg); }
 body.design-b .topnav .tabs button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -18px; height: 2px; background: var(--fg);
   box-shadow: 0 0 8px rgba(235, 232, 225, .5); }

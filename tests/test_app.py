@@ -691,24 +691,27 @@ def _more(s, a, b, w=150):
         s._second({"time": s.started + timedelta(seconds=i), "power_w": w, "heart_rate_bpm": 130})
 
 
-def test_hydrate_nudge_every_15_min_from_10_no_clicks(tmp_path):
+def test_hydrate_nudge_every_10_min_from_10_no_clicks(tmp_path):
     e = _engine(tmp_path)
     s = _ride(e, 9 * 60)
     f = e._fuel()
     assert f["n"] == 0 and f["in_s"] == 60 and not f["next_fuel"]
     _more(s, 9 * 60, 10 * 60 + 3)
     f = e._fuel()
-    assert f["n"] == 1 and f["since_s"] == 3 and not f["fuel"]                 # an hour of free riding: water
-    _more(s, 10 * 60 + 3, 25 * 60)
+    assert f["n"] == 1 and f["since_s"] == 3 and not f["fuel"]
+    _more(s, 10 * 60 + 3, 20 * 60)
     assert e._fuel()["n"] == 2 and e._fuel()["since_s"] == 0
+    assert e._fuel()["in_s"] == 10 * 60
+    _more(s, 20 * 60, 30 * 60)
+    assert e._fuel()["n"] == 3 and e._fuel()["since_s"] == 0
 
 
 def test_free_ride_nudges_fuel_too_past_75_min(tmp_path):
     e = _engine(tmp_path)
     s = _ride(e, 70 * 60)
-    assert e._fuel()["n"] == 5 and not e._fuel()["fuel"] and e._fuel()["next_fuel"]  # 70 min: the 85-min one eats
-    _more(s, 70 * 60, 85 * 60)
-    assert e._fuel()["n"] == 6 and e._fuel()["fuel"]
+    assert e._fuel()["n"] == 7 and not e._fuel()["fuel"] and e._fuel()["next_fuel"]  # 70 min: the 80-min one eats
+    _more(s, 70 * 60, 80 * 60)
+    assert e._fuel()["n"] == 8 and e._fuel()["fuel"]
 
 
 def test_workout_length_and_intensity_set_the_carbs(tmp_path):

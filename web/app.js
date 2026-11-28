@@ -894,8 +894,8 @@ function showScreen(name) {
 }
 for (const b of $("topnav").querySelectorAll("button[data-page]"))
   b.addEventListener("click", () => { act("nav", b.dataset.page); b.blur(); });
-// hydrate (+ fuel) nudge (Engine._fuel): no clicks. A new nudge, still fresh, flashes the screen's
-// edge with the word in the middle for a few seconds and chimes; between them a quiet countdown.
+// Hydration is a routine reminder, not an alarm: one quiet notice and chime every ten minutes.
+// No screen flash or dimming; no clicks. The bottom bar keeps the countdown between reminders.
 function renderFuel(f) {
   const el = $("fuel");
   el.hidden = !f;
@@ -917,51 +917,32 @@ function nudge(fuel) {
   el.hidden = false;
   el.classList.remove("go"); void el.offsetWidth; el.classList.add("go");      // restart the animation
   clearTimeout(S.nudgeT);
-  S.nudgeT = setTimeout(() => { el.hidden = true; el.classList.remove("go"); }, 3200);
+  S.nudgeT = setTimeout(() => { el.hidden = true; el.classList.remove("go"); }, 5000);
   if (!document.body.classList.contains("viewer")) chime();
 }
 
-// the chime: two struck-glass notes a fifth apart (A5, E6), played twice, built from bell-like
-// partials so it carries over fan noise (energy at 0.9-5 kHz, where a fan is weakest), then a
-// compressor, make-up gain and a soft limiter: full scale (peak 0.98), as loud as the system volume allows.
+// the chime: one soft, short ascending pair, without repetition, compression or full-scale limiting.
 function chime() {
   try {
     const ac = S.ac || (S.ac = new (window.AudioContext || window.webkitAudioContext)());
     if (ac.state === "suspended") ac.resume();
     chimeInto(ac, ac.destination, ac.currentTime + 0.03);
-  } catch (e) { /* no audio: the flash still shows */ }
+  } catch (e) { /* no audio: the notice still shows */ }
 }
 
 function chimeInto(ac, out, t0) {
-  const comp = ac.createDynamicsCompressor();
-  comp.threshold.value = -30; comp.knee.value = 6; comp.ratio.value = 20;
-  comp.attack.value = 0; comp.release.value = 0.25;
-  const master = ac.createGain();
-  master.gain.value = 4;                                     // make-up gain into a soft limiter:
-  const lim = ac.createWaveShaper(), n = 2048, curve = new Float32Array(n);
-  for (let i = 0; i < n; i++) {                             // peaks round off just under full scale
-    const x = (i / (n - 1)) * 4 - 2;
-    curve[i] = 0.98 * Math.tanh(Math.max(-1.4, Math.min(1.4, x))) / Math.tanh(1.4);
-  }
-  lim.curve = curve; lim.oversample = "4x";
-  comp.connect(master).connect(lim).connect(out);
-  const PARTIALS = [[1, 1, 1.6], [2.0, 0.42, 0.9], [3.0, 0.2, 0.55], [4.16, 0.12, 0.35], [5.43, 0.07, 0.22]];
-  const strike = (hz, at, amp) => {
-    for (const [r, a, dec] of PARTIALS) {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = "sine"; o.frequency.value = hz * r;
+  for (const [hz, delay] of [[660, 0], [880, 0.16]]) {
+    for (const [ratio, amp] of [[1, 0.14], [2, 0.025]]) {
+      const o = ac.createOscillator(), g = ac.createGain(), at = t0 + delay;
+      o.type = "sine"; o.frequency.value = hz * ratio;
       g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(a * amp, at + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + dec);
-      o.connect(g).connect(comp);
-      o.start(at); o.stop(at + dec + 0.05);
+      g.gain.exponentialRampToValueAtTime(amp, at + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
+      o.connect(g).connect(out);
+      o.start(at); o.stop(at + 0.6);
     }
-  };
-  for (const rep of [0, 1.15]) {
-    strike(880, t0 + rep, 0.5);
-    strike(1318.5, t0 + rep + 0.14, 0.5);
   }
-  return t0 + 1.15 + 0.14 + 1.7;
+  return t0 + 0.76;
 }
 $("nudge-test").addEventListener("click", (e) => { e.currentTarget.blur(); nudge(true); });
 $("watch-done").addEventListener("click", (e) => { e.currentTarget.blur(); $("watchrem").hidden = true; act("watch_done"); });

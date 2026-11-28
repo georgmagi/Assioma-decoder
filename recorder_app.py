@@ -1333,7 +1333,7 @@ class Engine(threading.Thread):
         if tgt is not None or (lt and lt[-1][1] is not None):
             lt.append((t, tgt))
 
-    DRINK_FROM_S, DRINK_EVERY_S, FUEL_FROM_S = 10 * 60, 15 * 60, 20 * 60
+    DRINK_FROM_S, DRINK_EVERY_S, FUEL_FROM_S = 10 * 60, 10 * 60, 20 * 60
     QUALITY_FRAC, QUALITY_G, QUALITY_G_H_MAX = 0.88, 40, 60
 
     def _fuel_g_h(self, t: int) -> float:
@@ -1351,9 +1351,9 @@ class Engine(threading.Thread):
         return 0
 
     def _fuel(self) -> Optional[dict]:
-        """The hydrate (+ fuel) nudge: every ride at 10 min and then every 15 min of ride time, no
+        """The hydrate (+ fuel) nudge: every ride at 10 min and then every 10 min of ride time, no
         clicks. n = the latest nudge (0 = none yet), since_s = how long ago it fell due (the page
-        flashes + chimes once for a new n that's still fresh), fuel = this nudge says eat too
+        shows a notice + chimes once for a new n that's still fresh), fuel = this nudge says eat too
         (from 20 min, when _fuel_g_h gives this ride carbs), in_s / next_fuel = the coming one."""
         s = self.session
         if s is None or s.state == "ready":
