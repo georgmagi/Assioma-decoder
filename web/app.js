@@ -869,7 +869,7 @@ showLayoutChoice();
 
 // one screen at a time: home, ride or summary (the Python side decides)
 function showScreen(name) {
-  for (const n of ["home", "plan", "workouts", "stats", "ride", "summary"]) $("scr-" + n).hidden = n !== name;
+  for (const n of ["home", "plan", "workouts", "stats", "preride", "ride", "summary"]) $("scr-" + n).hidden = n !== name;
   // the top bar on the pages; a ride (and a ride's summary) has the whole window
   const page = ["home", "plan", "workouts", "stats"].includes(name);
   document.body.classList.toggle("page", page);
@@ -956,11 +956,6 @@ $("weigh-done").addEventListener("click", (e) => {
   act("weigh_done", { kg: weighNum("weigh-kg"), sugar: weighNum("weigh-sugar"), water: weighNum("weigh-water") });
   for (const id of ["weigh-kg", "weigh-sugar", "weigh-water"]) $(id).value = "";
 });
-$("weighpre-done").addEventListener("click", (e) => {
-  e.currentTarget.blur(); const kg = weighNum("weighpre-kg");
-  if (kg == null) { $("weighpre-kg").focus(); return; }
-  $("weighpre").hidden = true; act("weigh_before_done", kg); $("weighpre-kg").value = "";
-});
 // browsers may hold audio until a click: any click or key unlocks it for the rest of the session
 for (const ev of ["pointerdown", "keydown"])
   addEventListener(ev, () => { try { (S.ac || (S.ac = new AudioContext())).resume(); } catch (e) {} }, { once: true });
@@ -1015,7 +1010,7 @@ function apply(s) {
   renderFuel(s.screen === "ride" && s.ride ? s.ride.fuel : null);
   $("watchrem").hidden = !(s.screen === "ride" && s.ride && s.ride.watch) || !!s.viewer;
   $("weighrem").hidden = !(s.weigh_after && s.screen !== "ride") || !!s.viewer;
-  $("weighpre").hidden = !s.weigh_before || !!s.viewer;
+  if (s.screen === "preride") renderPreride(s);
   $("layouts").hidden = s.screen !== "ride";
   renderAlert(s.screen === "ride" && s.ride ? s.alerts || [] : []);
   if (s.screen === "ride" && s.ride) {
@@ -1254,8 +1249,10 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest?.("input, textarea")) return;               // typing in the settings
   if (e.code === "Space") {
     e.preventDefault();
-    if (["home", "workouts"].includes(S.snap?.screen)) act("start");
+    if (["home", "workouts", "preride"].includes(S.snap?.screen)) act("start", S.snap?.screen === "preride" ? preVals() : undefined);
     else if (S.snap?.screen === "ride" && !S.snap?.dialog) act("toggle");
+  } else if (e.key === "Escape" && S.snap?.screen === "preride") {
+    act("back");
   } else if (e.key === "Escape" && S.snap?.screen === "summary") {
     act("home");
   } else if (e.key === "F11") {
@@ -1268,3 +1265,26 @@ document.addEventListener("keydown", (e) => {
 
 poll();
 requestAnimationFrame(frame);
+
+// ---- the pre-ride screen (Start ride): the workout's profile, the weight before, the watch; Start or pedal
+const preVals = () => ({ kg: weighNum("pre-kg"), watch: $("pre-watch").checked });
+let PRE_DRAWN = null;
+function renderPreride(s) {
+  if (!WO.list) loadWorkouts();
+  const w = WO.list && s.workout_id ? WO.list.find((x) => x.id === s.workout_id) : null;
+  $("pre-name").textContent = w ? w.name : "Free ride";
+  $("pre-len").textContent = w ? `${Math.round(w.total / 60)} min` : "";
+  const key = `${w ? w.id : "-"}:${$("pre-profile").clientWidth}`;
+  if (PRE_DRAWN !== key) { PRE_DRAWN = key; drawProfile($("pre-profile"), w && w.steps ? w.steps : [], {}); }
+  $("scr-preride").querySelector(".pre-wo").hidden = !w;
+  const p = s.pre || {};                                     // the server's copy, unless typing
+  if (document.activeElement !== $("pre-kg") && p.kg != null && weighNum("pre-kg") !== p.kg) $("pre-kg").value = p.kg;
+  $("pre-watch").checked = !!p.watch;
+  const h = s.home || {};
+  $("pre-hint").textContent = h.pedalling_s != null ? `Starting in ${Math.max(0, Math.ceil(3 - h.pedalling_s))} s…` : "Or just start pedalling";
+}
+$("pre-kg").addEventListener("input", () => act("pre", { kg: weighNum("pre-kg") }));
+$("pre-watch").addEventListener("change", () => act("pre", { watch: $("pre-watch").checked }));
+$("pre-back").addEventListener("click", (e) => { e.currentTarget.blur(); act("back"); });
+$("pre-start").addEventListener("click", (e) => { e.currentTarget.blur(); act("start", preVals()); $("pre-kg").value = ""; PRE_DRAWN = null; });
+window.addEventListener("resize", () => { PRE_DRAWN = null; });

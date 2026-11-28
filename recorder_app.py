@@ -65,13 +65,6 @@ AUTOSTART_S = 3             # pedalling this long on the home screen starts a ri
 QUICK_S = 60                # a ride shorter than this is a test: Stop puts it in rides/discarded/ without asking
 WEIGH_S = 45 * 60          # rides this long end with a "weigh yourself" card (sweat rate: before vs after)
 BOTTLE_L = 0.5             # one bottle on the weigh-in card, litres
-WEIGH_FRESH_S = 3 * 3600   # a before-ride weight counts for rides starting this soon after it
-
-
-def s_start_ts(s) -> float:
-    """When a session started, unix seconds."""
-    st = getattr(s, "started", None)                 # naive UTC (assioma_recorder.utcnow)
-    return st.replace(tzinfo=timezone.utc).timestamp() if st else time.time()
 
 
 def _num(v, lo, hi):
@@ -146,8 +139,9 @@ class Engine(threading.Thread):
         self.watch_todo = False              # "start the activity on your watch" card, until he presses Done
         self.weigh_after = False             # "weigh yourself now" after a ride of WEIGH_S+ (sweat check), until Done
         self.weigh_ride = None               # the ride that card is for
-        self.weigh_before_day = settings.get("weigh_before_day")   # the day he pressed Done on (or rode past) the
-                                                                   # before-ride weigh-in card: kept in settings, so a restart doesn't ask again
+        self.ride_kg = None                  # this ride's weight before (from the pre-ride screen)
+        self.pre = {"kg": None, "watch": False}   # the pre-ride screen: weight before, watch started
+        self.pre_from = "home"               # the page Start ride was pressed on (Back goes there)
         self.delete_id: Optional[str] = None # the ride the delete dialog is about
         self.rides_version = 0               # bumped when rides are saved or deleted: the page reloads its list
         self._vt1_auto: Optional[dict] = None   # your latest VT1 crossing (vt1.py), found in the background
@@ -254,15 +248,6 @@ class Engine(threading.Thread):
                 if upd:
                     rs.save_meta(self.out_dir, self.weigh_ride, upd)
                     self.rides_version += 1
-        elif name == "weigh_before_done":                # the before-ride banner on Home: a weight, and when
-            kg = _num(arg, 35, 150)
-            if kg is not None:                           # by day: the trend on Progress; with its time: the ride's "before"
-                log = dict(self.settings.get("weigh_log") or {})
-                log[date.today().isoformat()] = kg
-                self.settings["weigh_log"] = dict(sorted(log.items())[-400:])
-                self.settings["weigh_last"] = [time.time(), kg]
-                if self.settings_path:
-                    save_settings(self.settings_path, self.settings)
         elif name == "nav" and self.screen in PAGES + ("summary",) and arg in PAGES and self.dialog is None:
             self.screen, self.summary_id = arg, None
         elif self.screen in ("stats", "summary") and name in ("delete", "back", "delete_confirm"):
@@ -280,8 +265,8 @@ class Engine(threading.Thread):
         elif self.screen in PAGES and name == "open" and rs.find_ride(self.out_dir, arg):
             self.back_to, self.screen, self.summary_id = self.screen, "summary", arg
         elif self.screen in PAGES:
-            if name == "start" and self.dialog is None:
-                self._start_ride(now)
+            if name == "start" and self.dialog is None:   # first the pre-ride screen: the workout, weight, watch
+                self.pre_from, self.screen = self.screen, "preride"
             elif name == "settings" and isinstance(arg, dict):
                 self._settings(arg)
             elif name == "connect" and isinstance(arg, dict) and arg.get("device") in ("pedals", "hr", "trainer"):
@@ -329,6 +314,18 @@ class Engine(threading.Thread):
                 if upd:
                     rs.save_meta(self.out_dir, self.summary_id, upd)
                     self.rides_version += 1
+        elif self.screen == "preride":
+            if name == "pre" and isinstance(arg, dict):      # typed as he goes: pedalling may start the ride any moment
+                if "kg" in arg:
+                    self.pre["kg"] = _num(arg["kg"], 35, 150)
+                if "watch" in arg:
+                    self.pre["watch"] = bool(arg["watch"])
+            elif name in ("back", "home"):
+                self.screen = self.pre_from
+            elif name == "start":
+                if isinstance(arg, dict):
+                    self._do("pre", arg)
+                self._start_ride(now)
         elif self.screen == "ride" and s is not None:
             if name in ("pause", "resume", "toggle", "stop"):
                 self._autopaused = False             # yours from here: auto-pause doesn't undo it
@@ -915,14 +912,6 @@ class Engine(threading.Thread):
                 "pm": self.pm_k if self.settings.get("power_match", True) else None,
                 "trainer": tr and {"controlled": tr.controlled, "error": tr.error, "power": tr.power_w}}
 
-    def _weighed_before(self, day: str) -> None:
-        """The before-ride weigh-in card is done for today: remembered in settings.json."""
-        if self.weigh_before_day == day:
-            return
-        self.weigh_before_day = self.settings["weigh_before_day"] = day
-        if self.settings_path:
-            save_settings(self.settings_path, self.settings)
-
     def _meta(self, s: Session) -> None:
         """The ride's sidecar (ride_summary.META): room conditions and the workout as ridden."""
         m = {"temp_c": self.settings.get("room_temp"), "rh_pct": self.settings.get("room_rh")}
@@ -935,10 +924,8 @@ class Engine(threading.Thread):
             status, link = view("hr")
             if status.startswith("connected"):
                 m["hr_strap"] = {"name": status.split(": ", 1)[-1], "link": link}
-        last = self.settings.get("weigh_last")       # weighed within WEIGH_FRESH_S before the ride started
-        pre = last[1] if last and 0 <= s_start_ts(s) - last[0] <= WEIGH_FRESH_S else None
-        if pre:
-            m["weight_before"] = pre                               # this morning's weigh-in: the sweat check
+        if self.ride_kg:
+            m["weight_before"] = self.ride_kg                      # typed on the pre-ride screen: the sweat check
         if self._wo_meta:
             m["workout"] = {**self._wo_meta, "log": self.step_log}
             if self.settings.get("power_match", True) and self.pm_k != 1.0:
@@ -973,8 +960,15 @@ class Engine(threading.Thread):
         self.room_log, self._room_at = [], None
         self.cap, self._cap_t = 1.0, 0.0                 # (the ceiling toggle itself stays as you left it)
         self.player, self.workout_done, self.erg = None, False, True
-        self.watch_todo = True                         # he double-logs every ride on the watch
-        self._weighed_before(date.today().isoformat())     # riding now: the before-ride card is past
+        self.watch_todo = not self.pre.get("watch")      # he double-logs every ride on the watch: the card unless ticked
+        self.ride_kg = self.pre.get("kg")
+        if self.ride_kg:                                 # by day: the weight trend on Progress
+            log = dict(self.settings.get("weigh_log") or {})
+            log[date.today().isoformat()] = self.ride_kg
+            self.settings["weigh_log"] = dict(sorted(log.items())[-400:])
+            if self.settings_path:
+                save_settings(self.settings_path, self.settings)
+        self.pre = {"kg": None, "watch": False}
         w = self.workouts().get(self.workout_id) if self.workout_id else None
         if w is not None:
             if self.settings.get("ftp"):
@@ -1326,7 +1320,7 @@ class Engine(threading.Thread):
             self.session.tick(now)
             if self.worker.pedal_name:
                 self.session.pedal_name = self.worker.pedal_name
-        elif self.screen in PAGES and self.dialog is None and self.mcheck is None:   # pedalling 3 s on a page starts a ride
+        elif self.screen in PAGES + ("preride",) and self.dialog is None and self.mcheck is None:   # pedalling 3 s on a page (or the pre-ride screen) starts a ride
             if self._home_value("power", now, 3):
                 self.quiet_since = None
                 if self.armed:
@@ -1486,9 +1480,7 @@ class Engine(threading.Thread):
             "awake": self.awake or not hasattr(w, "set_want"),     # False: waiting for the pedals (_wake)
             "error": self.error, "notice": self.notice, "dialog": self.dialog, "rides_version": self.rides_version,
             "weigh_after": self.weigh_after,
-            "weigh_before": (self.screen == "home" and self.weigh_before_day != date.today().isoformat() and not self.weigh_after
-                             and not (self.settings.get("weigh_last") and time.time() - self.settings["weigh_last"][0] < WEIGH_FRESH_S)
-                             and not ((self.plan.get("days") or {}).get(date.today().isoformat()) or {}).get("rest")),   # not on rest days
+            "pre": self.pre if self.screen == "preride" else None,
             # what the pages' numbers depend on: the rides, the day (form, "this week" roll over at
             # midnight with the app open) and the FTP (every TSS): a change reloads them
             "data_key": f"{self.rides_version}|{date.today().isoformat()}|{self.settings.get('ftp')}",

@@ -49,7 +49,7 @@ def _engine(tmp_path, **settings):
 
 
 def _ride(e, seconds=90):
-    e._do("start")
+    e._do("start"); e._do("start")          # the pre-ride screen, then the ride
     s = e.session
     for i in range(seconds):
         s._second({"time": s.started + timedelta(seconds=i), "power_w": 150, "heart_rate_bpm": 130})
@@ -256,7 +256,7 @@ def test_window_close_mid_ride_asks_instead_of_closing(tmp_path):
     e.start()
     try:
         assert e.window_closing() is True                 # home: just close
-        e.command("start")
+        e.command("start"); e.command("start")
         assert e.window_closing() is False and e.dialog == "finish"
     finally:
         e.quit.set()
@@ -293,6 +293,9 @@ def test_http_api_state_rides_and_buttons(tmp_path):
                 assert False, "served " + bad
             except urllib.error.HTTPError as err:
                 assert err.code == 404
+        req = urllib.request.Request(url + "/api/action", data=json.dumps({"name": "start"}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        assert json.load(urllib.request.urlopen(req))["screen"] == "preride"
         req = urllib.request.Request(url + "/api/action", data=json.dumps({"name": "start"}).encode(),
                                      headers={"Content-Type": "application/json"})
         assert json.load(urllib.request.urlopen(req))["screen"] == "ride"
@@ -951,38 +954,6 @@ def test_weigh_in_card_after_a_long_ride_until_done(tmp_path, monkeypatch):
     assert e._snapshot()["weigh_after"] is False
 
 
-def test_before_ride_weigh_in_shows_on_home_until_weighed_or_ridden(tmp_path):
-    e = _engine(tmp_path)
-    assert e.screen == "home" and e._snapshot()["weigh_before"] is True
-    e._do("weigh_before_done")                      # Save with nothing typed: still asks
-    assert e._snapshot()["weigh_before"] is True
-    e._do("weigh_before_done", 75.2)
-    assert e._snapshot()["weigh_before"] is False
-    e.settings["weigh_last"][0] -= app.WEIGH_FRESH_S + 60   # weighed this morning, riding hours later: asks again
-    assert e._snapshot()["weigh_before"] is True
-    e3 = _engine(tmp_path / "c")
-    e3.plan = {"days": {date.today().isoformat(): {"rest": True}}}
-    assert e3._snapshot()["weigh_before"] is False   # a planned rest day: no banner
-    e2 = _engine(tmp_path / "b")
-    _ride(e2, 5)                                    # riding without weighing: gone for today
-    e2._do("stop"); e2._do("save"); e2._do("home")
-    assert e2._snapshot()["weigh_before"] is False
-
-def test_weigh_ins_give_the_ride_a_sweat_rate(tmp_path, monkeypatch):
-    monkeypatch.setattr(app, "WEIGH_S", 60)
-    e = _engine(tmp_path)
-    e._do("weigh_before_done", 75.4)
-    assert e.settings["weigh_log"][date.today().isoformat()] == 75.4
-    _ride(e, 90); e._do("stop"); e._do("save")
-    rid = e.weigh_ride
-    assert rs.load_meta(e.out_dir, rid)["weight_before"] == 75.4
-    e._do("weigh_done", {"kg": 74.6, "sugar": 1, "water": 0.5})
-    m = rs.load_meta(e.out_dir, rid)
-    assert m["weight_after"] == 74.6 and m["drank_l"] == 0.75
-    w = rs.sweat(m, 3600)
-    assert w["loss_kg"] == 0.8 and w["rate_l_h"] == 1.55 and w["loss_pct"] == 1.1
-
-
 def test_weigh_in_ignores_nonsense():
     assert app._num("75", 35, 150) is None and app._num(True, 0, 20) is None and app._num(500, 35, 150) is None
     assert rs.sweat({"weight_before": 75}, 3600) is None
@@ -997,21 +968,35 @@ def test_weigh_trend_week_against_week():
     assert training.weigh_trend({}, t) is None
 
 
-def test_before_ride_weigh_in_stays_done_after_a_restart(tmp_path):
+def test_start_opens_the_pre_ride_screen_then_rides(tmp_path):
     e = _engine(tmp_path)
-    e._do("weigh_before_done", 75.0)
-    restarted = _engine(tmp_path, **{k: e.settings[k] for k in ("weigh_last", "weigh_log")})
-    assert restarted._snapshot()["weigh_before"] is False
-    rode = _engine(tmp_path / "r", weigh_before_day=date.today().isoformat())
-    assert rode._snapshot()["weigh_before"] is False
-    yesterday = _engine(tmp_path / "y", weigh_before_day=(date.today() - timedelta(days=1)).isoformat())
-    assert yesterday._snapshot()["weigh_before"] is True     # a new day asks again
+    e._do("start")
+    assert e.screen == "preride" and e.session is None
+    e._do("back")
+    assert e.screen == "home"
+    e._do("start"); e._do("pre", {"kg": 75.4})
+    assert e._snapshot()["pre"] == {"kg": 75.4, "watch": False}
+    e._do("start", {"watch": True})
+    assert e.screen == "ride" and e.session is not None
+    assert e.watch_todo is False                      # ticked before: no in-ride watch card
+    assert e.settings["weigh_log"][date.today().isoformat()] == 75.4
 
 
-def test_an_old_weigh_in_is_not_the_rides_before_weight(tmp_path, monkeypatch):
+def test_weigh_ins_give_the_ride_a_sweat_rate(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "WEIGH_S", 60)
     e = _engine(tmp_path)
-    e._do("weigh_before_done", 75.0)
-    e.settings["weigh_last"][0] -= app.WEIGH_FRESH_S + 60
-    _ride(e, 90); e._do("stop"); e._do("save")
-    assert "weight_before" not in rs.load_meta(e.out_dir, e.weigh_ride)
+    e._do("start"); e._do("start", {"kg": 75.4, "watch": False})
+    s = e.session
+    for i in range(90):
+        s._second({"time": s.started + timedelta(seconds=i), "power_w": 150, "heart_rate_bpm": 130})
+    e._do("stop"); e._do("save")
+    rid = e.weigh_ride
+    assert rs.load_meta(e.out_dir, rid)["weight_before"] == 75.4
+    e._do("weigh_done", {"kg": 74.6, "sugar": 1, "water": 0.5})
+    m = rs.load_meta(e.out_dir, rid)
+    assert m["weight_after"] == 74.6 and m["drank_l"] == 0.75
+    w = rs.sweat(m, 3600)
+    assert w["loss_kg"] == 0.8 and w["rate_l_h"] == 1.55 and w["loss_pct"] == 1.1
+    e._do("home"); e._do("start"); e._do("start")    # the next ride starts with an empty weight
+    assert e.ride_kg is None
+

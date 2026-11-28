@@ -29,15 +29,29 @@
   </div>
 </nav>
 
+<div class="screen preride" id="scr-preride" hidden>
+  <section class="panel pre-wo">
+    <div class="panel-head"><h2 id="pre-name">Free ride</h2><output class="readout" id="pre-len"></output></div>
+    <div class="pre-prof"><canvas id="pre-profile"></canvas></div>
+  </section>
+  <section class="panel pre-list">
+    <label class="pre-row"><span class="pre-n">1</span><span class="pre-t"><b>Weigh yourself</b><small>Underwear, after the toilet. The weight after the ride is compared with this.</small></span>
+      <span class="pre-in"><input id="pre-kg" type="number" min="35" max="150" step="0.1" inputmode="decimal"><span>kg</span></span></label>
+    <label class="pre-row"><span class="pre-n">2</span><span class="pre-t"><b>Start the watch</b><small>Indoor Bike on the fenix, pedals and strap</small></span>
+      <span class="pre-in"><input id="pre-watch" type="checkbox"><span>started</span></span></label>
+    <div class="pre-row"><span class="pre-n">3</span><span class="pre-t"><b>Bottles and fan</b><small id="pre-fuel">Sugar bottle mixed, water for rinsing, fan on</small></span></div>
+  </section>
+  <div class="pre-go">
+    <button class="btn" id="pre-back">Back</button>
+    <span class="pre-hint" id="pre-hint">Or just start pedalling</span>
+    <button class="btn primary" id="pre-start">Start ride</button>
+  </div>
+</div>
+
 <div class="screen home" id="scr-home" hidden>
   <section class="panel ready" id="ready">
     <div class="rd-level"><span class="rd-lab">Today</span><span class="rd-word" id="rd-word">--</span></div>
     <ul class="rd-reasons" id="rd-reasons"></ul>
-  </section>
-  <section class="panel weighpre" id="weighpre" hidden>
-    <div><b>Weigh yourself before you ride</b><span>Underwear, after the toilet, within 3 h of riding: the after-ride weight is compared with this</span></div>
-    <label><input id="weighpre-kg" type="number" min="35" max="150" step="0.1" inputmode="decimal"><span>kg</span></label>
-    <button class="btn" id="weighpre-done">Save</button>
   </section>
   <section class="panel hero">
     <div class="hero-weeks">

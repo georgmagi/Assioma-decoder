@@ -63,7 +63,7 @@ def test_a_verdict_must_stand_15_s_before_it_shows():
 def test_engine_guides_the_ftp_20_test_step(tmp_path):
     e = app.Engine(str(tmp_path), {**app.SETTINGS_DEFAULTS, "ftp": 280, "max_hr": 201}, FakeWorker)
     e._do("workout", "ftp-20")
-    e._do("start")
+    e._do("start"); e._do("start")
     s = e.session
     w = wk.BUILT_IN["ftp-20"]
     pre = sum(st["dur"] for st in w["steps"][:5])                                # warm-up and openers
