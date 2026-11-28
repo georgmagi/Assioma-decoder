@@ -804,7 +804,7 @@ function chartTips(cv, getMarks, opts = {}) {
   const pick = (ev) => {
     const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
     let best = null, bd = maxDx;
-    for (const m of getMarks()) { const d = Math.abs(m.x - mx); if (d < bd || (d === bd && best && Math.abs(m.y - my) < Math.abs(best.y - my))) { bd = d; best = m; } }
+    for (const m of getMarks()) { const d = m.x0 != null ? (mx >= m.x0 && mx <= m.x1 ? 0 : Infinity) : Math.abs(m.x - mx); if (d < bd || (d === bd && best && Math.abs(m.y - my) < Math.abs(best.y - my))) { bd = d; best = m; } }
     if (!best) return null;
     const at = getMarks().filter((m) => Math.abs(m.x - best.x) <= 2);
     at.sort((a, b) => a.y - b.y);
@@ -1274,6 +1274,14 @@ requestAnimationFrame(frame);
 const preOn = (id) => $(id).getAttribute("aria-pressed") === "true";
 const preVals = () => ({ kg: weighNum("pre-kg"), watch: preOn("pre-watch") });
 let PRE_DRAWN = null;
+function preStepRows(steps, ftp) {
+  return steps.map(([dur, lo, hi, label], i) => {
+    const end = hi ?? lo;
+    const power = lo == null ? "free" : !ftp ? "-- W" : lo === end ? `${Math.round(lo * ftp)} W` : `${Math.round(lo * ftp)}–${Math.round(end * ftp)} W`;
+    const name = label || (lo == null ? "Free effort" : lo === end ? "Steady" : lo < end ? "Build" : "Ease down");
+    return `<li><span class="pre-step-n">${String(i + 1).padStart(2, "0")}</span><span class="pre-step-name" title="${esc(name)}">${esc(name)}</span><span class="pre-step-time">${minsec(dur)}</span><span class="pre-step-power">${power}</span></li>`;
+  }).join("");
+}
 function preReset() { $("pre-kg").value = ""; for (const id of ["pre-watch", "pre-bottles"]) $(id).setAttribute("aria-pressed", "false"); PRE_DRAWN = null; }
 function renderPreride(s) {
   if (!WO.list) loadWorkouts();
@@ -1281,16 +1289,23 @@ function renderPreride(s) {
   const ftp = s.settings.ftp, e = w && w.estimate;
   $("pre-name").textContent = w ? w.name : "Free ride";
   $("pre-kicker").textContent = w ? "Next ride" : "No workout · ride as you like";
-  const hm = (sec) => `${Math.floor(sec / 3600)}:${String(Math.round(sec / 60) % 60).padStart(2, "0")}`;
+  const hm = (sec) => { const m = Math.round(sec / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
   $("pre-facts").innerHTML = w ? [
     ["Time", hm(w.total), "h"], e && ["Average", fmt(e.avg_w), "W"], e && ["IF", e.if.toFixed(2), ""],
     e && ["Load", fmt(e.tss), "TSS"], e && ["Work", fmt(e.kj), "kJ"],
   ].filter(Boolean).map(([k, v, u]) => `<div><dt>${k}</dt><dd>${v}<span>${u}</span></dd></div>`).join("") : "";
-  $("pre-wo").hidden = !w;
-  const key = `${w ? w.id : "-"}:${ftp}:${$("pre-profile").clientWidth}:${THEME}`;
-  if (w && PRE_DRAWN !== key) { PRE_DRAWN = key; drawPreProfile($("pre-profile"), w.steps || [], ftp); }
+  const designB = typeof rbOn === "function" && rbOn();
+  $("pre-wo").hidden = !w && !designB;
+  const key = JSON.stringify([w?.id, w?.steps, ftp, $("pre-profile").clientWidth, $("pre-profile").clientHeight, THEME]);
+  if ((w || designB) && PRE_DRAWN !== key) {
+    PRE_DRAWN = key;
+    drawPreProfile($("pre-profile"), w?.steps || [], ftp);
+    $("pre-step-count").textContent = w ? `${w.steps.length} steps` : "Free ride";
+    $("pre-sequence").innerHTML = w ? preStepRows(w.steps || [], ftp) : `<li class="pre-free-note">No fixed targets or finish time.<br>Ride freely; stop when you are done.</li>`;
+  }
   const hrs = w ? w.total / 3600 : 0;
-  $("pre-fuel").textContent = hrs >= 1.25 ? `about ${Math.ceil(hrs)} sugar bottles, rinse water, fan on` : "a bottle of water, fan on";
+  const quality = w?.steps.some((st) => Math.max(st[1] ?? 0, st[2] ?? 0) >= 0.88);
+  $("pre-fuel").textContent = hrs >= 1.25 ? `about ${Math.ceil(hrs)} sugar bottles, rinse water, fan on` : quality ? "sugar bottle, rinse water, fan on" : "a bottle of water, fan on";
 }
 // the workout's profile with its watts: zone colours, a watt scale on the left, the clock below
 function drawPreProfile(cv, steps, ftp) {
@@ -1305,7 +1320,16 @@ function drawPreProfile(cv, steps, ftp) {
   const top = Math.ceil((peak * 1.12) * 10) / 10;
   const X = (t) => L + (t / total) * pw, Y = (f) => T + ph - (f / top) * ph;
   const cs = getComputedStyle(document.body), grid = cs.getPropertyValue("--grid") || "#1b1f25", dim = cs.getPropertyValue("--dim") || "#7c8490";
-  ctx.font = "500 12px 'Barlow Semi Condensed', sans-serif"; ctx.textBaseline = "middle";
+  const isB = THEME === "b", font = isB ? "10px 'Geist Mono', monospace" : "500 12px 'Barlow Semi Condensed', sans-serif";
+  const marks = marksOf(cv);
+  ctx.font = font; ctx.textBaseline = "middle";
+  if (!steps.length) {
+    ctx.fillStyle = dim; ctx.textAlign = "left"; ctx.fillText("NO PROGRAMMED TARGET", L, T + 22);
+    ctx.font = isB ? "400 24px Geist, sans-serif" : "500 24px 'Barlow Semi Condensed', sans-serif";
+    ctx.fillText("Your pace. Your duration.", L, T + 60);
+    ctx.strokeStyle = grid; ctx.beginPath(); ctx.moveTo(L, H - B); ctx.lineTo(W - 4, H - B); ctx.stroke();
+    return;
+  }
   // watt lines every 50 W (or 100 W when tall)
   if (ftp) {
     const stepW = top * ftp > 400 ? 100 : 50;
@@ -1317,19 +1341,22 @@ function drawPreProfile(cv, steps, ftp) {
   }
   // the steps
   let t = 0;
-  for (const [dur, lo, hi] of steps) {
+  for (const [dur, lo, hi, label] of steps) {
     const x0 = X(t), x1 = X(t + dur), a = lo ?? 0.3, b = hi ?? lo ?? 0.3;
     const col = lo == null ? "#4a515a" : zoneColour((a + b) / 2), xe = Math.max(x0 + 1, x1 - 1);
-    ctx.fillStyle = col; ctx.globalAlpha = THEME === "lcd" ? 0.5 : 0.28;      // a quiet fill, the target as a line
+    ctx.fillStyle = col; ctx.globalAlpha = THEME === "b" ? 0.07 : THEME === "lcd" ? 0.5 : 0.28;      // B: quiet surface, the target carries the signal
     ctx.beginPath(); ctx.moveTo(x0, Y(0)); ctx.lineTo(x0, Y(a)); ctx.lineTo(xe, Y(b)); ctx.lineTo(xe, Y(0)); ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = THEME === "b" ? 1.5 : 2.5;
     ctx.beginPath(); ctx.moveTo(x0, Y(a)); ctx.lineTo(xe, Y(b)); ctx.stroke();
+    const target = lo == null ? "free" : !ftp ? "--" : lo === (hi ?? lo) ? `${Math.round(lo * ftp)}` : `${Math.round(lo * ftp)}–${Math.round((hi ?? lo) * ftp)}`;
+    marks.push({ x: (x0 + x1) / 2, x0, x1, y: (Y(a) + Y(b)) / 2,
+      html: tipHtml(esc(label || (lo == null ? "Free effort" : "Workout step")), [["Starts", minsec(t)], ["Duration", minsec(dur)], ["Target", target, lo == null ? "" : "W", col]]) });
     // its watts on top, when the step is wide enough to carry them
     if (ftp && lo != null && x1 - x0 > 46) {
       ctx.fillStyle = cs.getPropertyValue("--fg") || "#e6e8eb"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-      ctx.font = "600 14px 'Barlow Semi Condensed', sans-serif";
+      ctx.font = THEME === "b" ? "500 11px 'Geist Mono', monospace" : "600 14px 'Barlow Semi Condensed', sans-serif";
       ctx.fillText(lo === hi ? `${Math.round(lo * ftp)} W` : `${Math.round(lo * ftp)}–${Math.round(hi * ftp)}`, (x0 + x1) / 2, Math.min(Y(a), Y(b)) - 4);
-      ctx.font = "500 12px 'Barlow Semi Condensed', sans-serif"; ctx.textBaseline = "middle";
+      ctx.font = font; ctx.textBaseline = "middle";
     }
     t += dur;
   }

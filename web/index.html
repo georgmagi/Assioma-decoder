@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="ride_b.css">
 <link rel="stylesheet" href="design_b.css">
+<link rel="stylesheet" href="preride_b.css">
 </head>
 <body>
 <nav class="topnav" id="topnav" hidden>
@@ -36,12 +37,21 @@
   <header class="pre-head">
     <button class="pre-back" id="pre-back" title="Back (Esc)">← Back</button>
     <div class="pre-title"><small id="pre-kicker">Next ride</small><h1 id="pre-name">Free ride</h1></div>
+    <span class="pre-state pre-b-only">Pre-ride · not recording</span>
     <dl class="pre-facts" id="pre-facts"></dl>
   </header>
   <section class="panel pre-wo" id="pre-wo">
-    <div class="pre-prof"><canvas id="pre-profile"></canvas></div>
+    <div class="pre-plot-block">
+      <div class="pre-profile-head pre-b-only"><span class="rb-tag"><span class="n">01</span><b>PROFILE</b><span>pedal target · W</span></span></div>
+      <div class="pre-prof"><canvas id="pre-profile"></canvas></div>
+    </div>
+    <div class="pre-seq-block pre-b-only">
+      <div class="pre-profile-head"><span class="rb-tag"><span class="n">02</span><b>SEQUENCE</b></span><span id="pre-step-count"></span></div>
+      <ol class="pre-sequence" id="pre-sequence"></ol>
+    </div>
   </section>
   <section class="pre-check">
+    <div class="pre-check-head pre-b-only"><span class="rb-tag"><span class="n">03</span><b>BEFORE YOU START</b></span><span>Check what you need. Nothing here blocks recording.</span></div>
     <label class="pre-item" id="pre-i-kg">
       <small>Weight before</small>
       <span class="pre-kgbox"><input id="pre-kg" type="number" min="35" max="150" step="0.1" inputmode="decimal" placeholder="--"><span>kg</span></span>
@@ -53,7 +63,7 @@
     <button class="pre-item pre-tog" id="pre-bottles" aria-pressed="false">
       <small>Bottles and fan</small><b><i></i><span id="pre-bottles-t">Ready?</span></b><em id="pre-fuel">sugar bottle, rinse water, fan on</em>
     </button>
-    <button class="btn go pre-start" id="pre-start" title="Start recording (Space)">Start ride</button>
+    <button class="btn go pre-start" id="pre-start" title="Start recording (Space)"><span>Start ride →</span><small class="pre-b-only">Space to start</small></button>
   </section>
 </div>
 
