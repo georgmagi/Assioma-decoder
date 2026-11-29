@@ -1004,3 +1004,20 @@ def test_own_hr_zones_setting_is_validated(tmp_path):
     assert e.settings["hr_zones"] == [130, 155, 175, 188]
     e._do("settings", {"hr_zones": None})                             # back to max HR shares
     assert e.settings["hr_zones"] is None
+
+
+def test_ride_stats_leave_out_paused_time(tmp_path):
+    e = _engine(tmp_path)
+    s = _ride(e, 60)                                                   # 60 s at 150 W
+    t = s.started
+    s.pause(t + timedelta(seconds=60))
+    for i in range(60, 600):                                           # 9 min paused, not pedalling
+        s._second({"time": t + timedelta(seconds=i), "power_w": 0, "heart_rate_bpm": 100})
+    s.resume(t + timedelta(seconds=600))
+    for i in range(600, 660):
+        s._second({"time": t + timedelta(seconds=i), "power_w": 250, "heart_rate_bpm": 150})
+    st = s.stats()
+    assert st["avg_power"] == 200 and st["power_s"] == 120 and st["work_kj"] == 24
+    assert st["avg_hr"] == 140
+    snap = e._snapshot()["stats"]                                       # what the ride screen gets
+    assert snap["power_s"] == 120 and snap["work_kj"] == 24 and "decoupling" in snap and "ef" in snap

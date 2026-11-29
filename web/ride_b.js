@@ -148,29 +148,12 @@ function rbCrank(host, ph, pco, c, mirror) {
   rbText(s, cx + half, py - 6, mirror ? "in" : "out", { "text-anchor": "end" });
 }
 
-// the ride so far from the per-second power (G.pw): NP, IF, TSS, kJ, and heart rate's drift
-function rbRideStats(ftp) {
-  const p = G.pw, n = G.lastP + 1;
-  if (n < 30) return null;
-  let sum = 0, cnt = 0, q = 0, qn = 0, win = 0, wn = 0;
-  const roll = [];
-  for (let i = 0; i < n; i++) {
-    const v = p[i];
-    if (v == null) continue;
-    sum += v; cnt++;
-    roll.push(v); win += v; wn++;
-    if (roll.length > 30) { win -= roll.shift(); wn--; }
-    if (roll.length === 30) { q += (win / 30) ** 4; qn++; }
-  }
-  const np = qn ? (q / qn) ** 0.25 : null, IF = np && ftp ? np / ftp : null;
-  return { avg: cnt ? sum / cnt : null, np, IF, tss: IF ? (cnt * np * IF) / (ftp * 36) : null, kj: sum / 1000 };
-}
-function rbDecoupling() {                                        // power:HR, first half against second (after 10 min)
-  const n = Math.min(G.lastP, G.lastH) + 1;
-  if (n < 1800) return null;
-  const ef = (a, b) => { let p = 0, h = 0, k = 0; for (let i = a; i < b; i++) if (G.pw[i] != null && G.hr[i]) { p += G.pw[i]; h += G.hr[i]; k++; } return k ? p / h : null; };
-  const mid = 600 + Math.floor((n - 600) / 2), e1 = ef(600, mid), e2 = ef(mid, n);
-  return e1 && e2 ? (100 * (e1 - e2)) / e1 : null;
+// the ride so far, from the recorded seconds (the engine's stats: pauses are left out, unlike the
+// live streams, which keep running on the wall clock while you're paused)
+function rbRideStats(st, ftp) {
+  const np = st.np, n = st.power_s || 0, IF = np && ftp ? np / ftp : null;
+  return { avg: st.avg_power, np, IF, tss: IF && n ? (n * np * IF) / (ftp * 36) : null, kj: st.work_kj,
+           ef: np && st.avg_hr ? np / st.avg_hr : null, dec: st.decoupling };
 }
 
 function rbRender(s) {
@@ -249,9 +232,9 @@ function rbRender(s) {
   RB.lastSlow = t;
   rbTrace(s, now, ftp, pTarget);
   rbProfile(w);
-  const rs = rbRideStats(ftp), dec = rbDecoupling(), ef = st.avg_power && st.avg_hr ? st.avg_power / st.avg_hr : null;
-  $("rb-ride").innerHTML = [["avg", rbF(rs?.avg ?? st.avg_power), "W"], ["NP", rbF(rs?.np ?? st.np), "W"], ["IF", rbF(rs?.IF, 2), ""], ["TSS", rbF(rs?.tss), ""],
-    ["work", rbF(rs?.kj), "kJ"], ["avg HR", rbF(st.avg_hr), "bpm"], ["EF", rbF(ef, 2), ""], ["decoupl.", rbF(dec, 1), "%"]]
+  const rs = rbRideStats(st, ftp);
+  $("rb-ride").innerHTML = [["avg", rbF(rs.avg), "W"], ["NP", rbF(rs.np), "W"], ["IF", rbF(rs.IF, 2), ""], ["TSS", rbF(rs.tss), ""],
+    ["work", rbF(rs.kj), "kJ"], ["avg HR", rbF(st.avg_hr), "bpm"], ["EF", rbF(rs.ef, 2), ""], ["decoupl.", rbF(rs.dec, 1), "%"]]
     .map(([k, v, u]) => `<div><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join("");
 }
 

@@ -219,7 +219,9 @@ class Session:
 
     def stats(self) -> dict:
         np4 = self._avg("np4")
+        pw = self._sums.get("power")                    # recorded seconds only: pauses aren't in them
         return {"avg_power": self._avg("power"), "np": np4 ** 0.25 if np4 else None,
+                "work_kj": pw[0] / 1000 if pw else None, "power_s": pw[1] if pw else 0,
                 "avg_hr": self._avg("hr"), "avg_cadence": self._avg("cadence"),
                 "balance_right": self._avg("balance"),
                 "pco_left": self._avg("pco_left"), "pco_right": self._avg("pco_right"),
