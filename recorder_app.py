@@ -78,7 +78,8 @@ def hms(n: int) -> str:
 PAGES = ("home", "plan", "workouts", "stats")   # the app's pages (top bar); plus "ride" and "summary"
 # ftp and strap are set on the home screen; theme, graph span and the power tile's 3 s mode are
 # remembered from the page (its own browser storage is lost: the port changes every run)
-SETTINGS_DEFAULTS = {"ftp": None, "max_hr": None, "vt1_hr": None, "room_temp": None, "room_rh": None,
+SETTINGS_DEFAULTS = {"ftp": None, "max_hr": None, "vt1_hr": None,
+                     "hr_zones": None,        # tops of HR Z1-Z4 in bpm (your own zones); None: shares of max_hr "room_temp": None, "room_rh": None,
                      "hr": True, "trainer": False, "theme": "dark", "span": 300, "design": "b",
                      "power3s": False, "hr_lock": None, "autopause": True, "layout": "auto",
                      "ftp_history": None,     # [[from_day, ftp], ...]: each FTP change, so past rides keep theirs
@@ -621,7 +622,8 @@ class Engine(threading.Thread):
         with self._sum_locks_lock:
             lock = self._sum_locks.setdefault(ride_id, threading.Lock())
         with lock:
-            return rs.summary_cached(self.out_dir, ride_id, ftp, self.settings.get("max_hr"), self.w_prime_at(ftp))
+            return rs.summary_cached(self.out_dir, ride_id, ftp, self.settings.get("max_hr"), self.w_prime_at(ftp),
+                                     self.settings.get("hr_zones"))
 
     WARM_RIDES = 12
 
@@ -1059,6 +1061,8 @@ class Engine(threading.Thread):
             self.settings["ftp"] = ftp
         if max_hr is None or (isinstance(max_hr, (int, float)) and 120 <= max_hr <= 230):
             self.settings["max_hr"] = max_hr
+        if "hr_zones" in new and (new["hr_zones"] is None or rs.valid_hr_zones(new["hr_zones"])):
+            self.settings["hr_zones"] = [round(float(v), 1) for v in new["hr_zones"]] if new["hr_zones"] else None
         kg = new.get("weight_kg")
         if isinstance(kg, (int, float)) and 35 <= kg <= 150 and kg != self.settings.get("weight_kg"):
             today = date.today().isoformat()            # by day, like the FTP: W/kg on each day uses that day's

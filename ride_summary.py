@@ -34,6 +34,23 @@ ZONES = [(0.55, "Z1"), (0.75, "Z2"), (0.90, "Z3"), (1.05, "Z4"), (1.20, "Z5"), (
 # heart-rate zones, share of your max heart rate: Z1 up to 60 %, Z2 60-70 %, Z3 70-80 %, Z4 80-90 %,
 # Z5 above 90 %
 HR_ZONES = [(0.60, "Z1"), (0.70, "Z2"), (0.80, "Z3"), (0.90, "Z4"), (float("inf"), "Z5")]
+
+
+def hr_zone_tops(max_hr=None, hr_zones=None) -> Optional[list]:
+    """The tops of Z1-Z4 in bpm (Z5 is above the last): your own zones (setting hr_zones, e.g.
+    anchored to your VT1) when set, else the shares of your max heart rate; None without either."""
+    if valid_hr_zones(hr_zones):
+        return [float(v) for v in hr_zones]
+    if max_hr:
+        return [top * max_hr for top, _ in HR_ZONES[:-1]]
+    return None
+
+
+def valid_hr_zones(z) -> bool:
+    """Four rising bpm tops (Z1-Z4), each within 80-230."""
+    return (isinstance(z, (list, tuple)) and len(z) == 4
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and 80 <= v <= 230 for v in z)
+            and all(a < b for a, b in zip(z, z[1:])))
 TEXT = {"time", "rider_position", "rr_ms"}
 SUMMARY_VERSION = 16                    # bump when the cached short summary changes
 
@@ -189,7 +206,8 @@ def main_span(meta: Optional[dict], n: int) -> Optional[tuple[int, int]]:
 
 
 def summarize(rows: list[dict], ftp: Optional[float] = None, max_hr: Optional[float] = None,
-              meta: Optional[dict] = None, w_prime: Optional[float] = None, ecg_path: Optional[str] = None) -> dict:
+              meta: Optional[dict] = None, w_prime: Optional[float] = None, ecg_path: Optional[str] = None,
+              hr_zones: Optional[list] = None) -> dict:
     if not rows:
         raise ValueError("no recorded seconds")
     t0 = rows[0]["time"]
@@ -222,10 +240,12 @@ def summarize(rows: list[dict], ftp: Optional[float] = None, max_hr: Optional[fl
             if p is not None:
                 zone_s[next(name for top, name in ZONES if p <= top * ftp)] += 1
     hr_zone_s = {name: 0 for _, name in HR_ZONES}
-    if max_hr:                                  # your max heart rate setting, not this ride's
+    tops = hr_zone_tops(max_hr, hr_zones)       # your settings, not this ride's max
+    if tops:
+        names = [name for _, name in HR_ZONES]
         for h in hr:
             if h:
-                hr_zone_s[next(name for top, name in HR_ZONES if h <= top * max_hr)] += 1
+                hr_zone_s[next((names[i] for i, top in enumerate(tops) if h <= top), "Z5")] += 1
     a1_bands = {"above_0.75": sum(v > 0.75 for v in a1_known), "0.5_to_0.75": sum(0.5 <= v <= 0.75 for v in a1_known),
                 "below_0.5": sum(v < 0.5 for v in a1_known)}
 
@@ -272,7 +292,7 @@ def summarize(rows: list[dict], ftp: Optional[float] = None, max_hr: Optional[fl
         "stats": {
             "ride_s": n, "elapsed_s": ts[-1] + 1,
             "avg_power": avgs["avg_power"], "np": avgs["np"], "max_power": max((p for p in power if p is not None), default=None),
-            "if": if_, "tss": tss, "work_kj": sum(p or 0 for p in power) / 1000, "ftp": ftp, "zone_max_hr": max_hr,
+            "if": if_, "tss": tss, "work_kj": sum(p or 0 for p in power) / 1000, "ftp": ftp, "zone_max_hr": max_hr, "hr_zone_tops": tops,
             "avg_hr": avgs["avg_hr"], "max_hr": max((h for h in hr if h), default=None),
             "avg_cadence": avgs["avg_cadence"], "balance_right": avgs["balance_right"],
             "main_s": list(span) if span else None, "whole": whole if span else None,
@@ -467,7 +487,7 @@ def ride_name(ride_id: str) -> tuple:
     return (" ".join(rest).strip() or None), source
 
 
-def summarize_file(folder: str, ride_id: str, ftp=None, max_hr=None, w_prime=None) -> Optional[dict]:
+def summarize_file(folder: str, ride_id: str, ftp=None, max_hr=None, w_prime=None, hr_zones=None) -> Optional[dict]:
     path = find_ride(folder, ride_id)
     if path is None:
         return None
@@ -475,7 +495,7 @@ def summarize_file(folder: str, ride_id: str, ftp=None, max_hr=None, w_prime=Non
     if not rows:
         return None
     meta = load_meta(folder, ride_id)
-    s = summarize(rows, ftp, max_hr, meta, w_prime, os.path.join(folder, ride_id + "_ecg.csv"))
+    s = summarize(rows, ftp, max_hr, meta, w_prime, os.path.join(folder, ride_id + "_ecg.csv"), hr_zones)
     # breathing rate from the strap's ECG (breathing.py), cached beside the list's summaries
     try:
         s["breathing"] = breathing.for_ride(folder, ride_id, rows[0]["time"], os.path.dirname(cache_path(folder, ride_id)))
@@ -531,16 +551,16 @@ def _write_json(path: str, obj, gz: bool = False) -> None:
             pass
 
 
-FULL_V = 4                                    # bump when the full summary changes (with SUMMARY_VERSION)
+FULL_V = 5                                    # bump when the full summary changes (with SUMMARY_VERSION)
 
 
-def summary_cached(folder: str, ride_id: str, ftp=None, max_hr=None, w_prime=None) -> Optional[dict]:
+def summary_cached(folder: str, ride_id: str, ftp=None, max_hr=None, w_prime=None, hr_zones=None) -> Optional[dict]:
     """summarize_file, kept in .cache (gzipped) and served from there while nothing it depends on
     changed: the ride's files (any of them, the meta included), the FTP, max heart rate and W'
     given, and the code's versions. Opening a ride the second time is instant."""
     import gzip
     files = sorted(glob.glob(os.path.join(glob.escape(folder), glob.escape(ride_id) + "*")))
-    sig = [SUMMARY_VERSION, FULL_V, ftp, max_hr, w_prime,
+    sig = [SUMMARY_VERSION, FULL_V, ftp, max_hr, w_prime, hr_zones if valid_hr_zones(hr_zones) else None,
            [[os.path.basename(f), os.path.getmtime(f), os.path.getsize(f)] for f in files if os.path.isfile(f)]]
     cache = os.path.join(os.path.dirname(cache_path(folder, ride_id)), ride_id + "_full.json.gz")
     try:
@@ -550,7 +570,7 @@ def summary_cached(folder: str, ride_id: str, ftp=None, max_hr=None, w_prime=Non
             return got["s"]
     except (OSError, ValueError, KeyError, EOFError):
         pass
-    s = summarize_file(folder, ride_id, ftp, max_hr, w_prime)
+    s = summarize_file(folder, ride_id, ftp, max_hr, w_prime, hr_zones)
     if s is not None:
         _write_json(cache, {"sig": sig, "s": s}, gz=True)
     return s

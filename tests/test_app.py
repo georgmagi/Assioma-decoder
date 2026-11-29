@@ -993,3 +993,14 @@ def test_weigh_ins_give_the_ride_a_sweat_rate(tmp_path, monkeypatch):
     e._do("home"); e._do("start"); e._do("start")    # the next ride starts with an empty weight
     assert e.ride_kg is None
 
+
+
+def test_own_hr_zones_setting_is_validated(tmp_path):
+    e = _engine(tmp_path, max_hr=201)
+    e._do("settings", {"hr_zones": [130, 155, 175, 188]})
+    assert e.settings["hr_zones"] == [130, 155, 175, 188]
+    e._do("settings", {"hr_zones": [130, 120, 175, 188]})          # not rising: ignored
+    e._do("settings", {"ftp": 210})                                   # other edits keep them
+    assert e.settings["hr_zones"] == [130, 155, 175, 188]
+    e._do("settings", {"hr_zones": None})                             # back to max HR shares
+    assert e.settings["hr_zones"] is None

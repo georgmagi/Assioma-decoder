@@ -636,7 +636,7 @@ function renderSummary(d) {
   const hz = d.hr_zones, htotal = Object.values(hz).reduce((a, b) => a + b, 0);
   const hc = THEME === "lcd" ? {} : { Z1: "#9aa3ad", Z2: "#5b9dff", Z3: "#3ddc97", Z4: "#ffd166", Z5: "#ff5c5c" };
   $("sum-hrzones").innerHTML = htotal
-    ? Object.entries(hz).map(([z, sec]) => bar(z, sec, htotal, hc[z])).join("")
+    ? Object.entries(hz).map(([z, sec], i) => bar(hrZoneLabel(z, i, d.stats.hr_zone_tops), sec, htotal, hc[z])).join("")
     : `<p class="empty-note">${d.stats.zone_max_hr ? "No heart rate in this ride." : "Set your max heart rate on the home screen to see heart-rate zones."}</p>`;
   const ab = d.a1_bands, aall = ab["above_0.75"] + ab["0.5_to_0.75"] + ab["below_0.5"];
   $("sum-a1bands").innerHTML = aall ? [
@@ -691,6 +691,13 @@ for (const b of $("vt1-by").querySelectorAll("button")) {
     if (SUM.data) renderVt1(SUM.data);
   });
 }
+// "Z2 131–155": a heart-rate zone with its bpm range (tops of Z1-Z4 from the summary)
+function hrZoneLabel(z, i, tops) {
+  if (!Array.isArray(tops) || tops.length !== 4) return z;
+  const lo = i ? Math.floor(tops[i - 1]) + 1 : null, hi = i < 4 ? Math.floor(tops[i]) : null;
+  return `${z} <small>${lo == null ? `≤${hi}` : hi == null ? `${lo}+` : `${lo}–${hi}`}</small>`;
+}
+
 function vt1Text(e, unit) {
   const u = `<span class="unit">${unit}</span>`;
   if (!e) return { big: "--", sub: "" };

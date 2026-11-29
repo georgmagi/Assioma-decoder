@@ -74,6 +74,15 @@ $("rb-end").addEventListener("click", (e) => {                  // ending the wo
 // zones as a share of FTP / max HR, each with its colour
 const RB_PZ = [[0, .55, "Z1", "#8b877e"], [.55, .75, "Z2", "#7aaeff"], [.75, .9, "Z3", "#8fd6a6"], [.9, 1.05, "Z4", "#e6c46a"], [1.05, 1.2, "Z5", "#ff8a3d"], [1.2, 99, "Z6", "#ff5240"]];
 const RB_HZ = [[0, .6, "Z1", "#8b877e"], [.6, .7, "Z2", "#7aaeff"], [.7, .8, "Z3", "#8fd6a6"], [.8, .9, "Z4", "#e6c46a"], [.9, 99, "Z5", "#ff5240"]];
+// HR zones in bpm: your own tops of Z1-Z4 (setting hr_zones) when set, else shares of max HR
+function rbHrZones(set) {
+  const z = set && set.hr_zones, m = set && set.max_hr;
+  if (Array.isArray(z) && z.length === 4) {
+    const edges = [0, ...z, 999];
+    return RB_HZ.map(([, , n, c], i) => [edges[i], edges[i + 1], n, c]);
+  }
+  return m ? RB_HZ.map(([a, b, n, c]) => [a * m, b * m, n, c]) : [];
+}
 
 // a scale with the zones laid on it: the zone you're in lit and bracketed, a dimension leader for the
 // target, now as a thin red needle through the scale
@@ -195,7 +204,7 @@ function rbRender(s) {
   const hr = L.heart_rate_bpm;
   $("rb-hr").innerHTML = `${rbF(hr)}<small>bpm</small>`;
   rbDims($("rb-hr-dims"), 100, maxhr ? Math.max(200, Math.ceil(maxhr / 25) * 25) : 200, hr, {
-    zones: maxhr ? RB_HZ.map(([a, b, n, c]) => [a * maxhr, b * maxhr, n, c]) : [],
+    zones: rbHrZones(s.settings),
     at: vt1 ?? null, label: vt1 ? `VT1 ${Math.round(vt1)} · ${hr && maxhr ? Math.round(100 * hr / maxhr) : "--"} % max` : "" });
   // 03 α1
   $("rb-a1").textContent = rbF(hv.alpha1, 2);

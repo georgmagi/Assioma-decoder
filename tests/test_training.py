@@ -47,3 +47,22 @@ def test_heart_rate_zones_use_max_heart_rate():
     # 200 bpm max: Z1 <= 120, Z2 <= 140, Z3 <= 160, Z4 <= 180, Z5 above
     assert z == {"Z1": 10, "Z2": 20, "Z3": 5, "Z4": 5, "Z5": 3}
     assert sum(rs.summarize(rows, ftp=200)["hr_zones"].values()) == 0   # no max set: none
+
+
+def test_own_heart_rate_zones_override_max_heart_rate_shares():
+    t0 = datetime(2026, 9, 28, 6)
+    rows = [{"time": t0 + timedelta(seconds=i), "power_w": 150, "heart_rate_bpm": hr, "rr_ms": []}
+            for i, hr in enumerate([130] * 4 + [131] * 3 + [150] * 6 + [155] * 2 + [156] * 5 + [176] * 2 + [189] * 1)]
+    s = rs.summarize(rows, ftp=200, max_hr=201, hr_zones=[130, 155, 175, 188])
+    # Z1 <= 130, Z2 131-155, Z3 156-175, Z4 176-188, Z5 189+ (the max HR shares are not used)
+    assert s["hr_zones"] == {"Z1": 4, "Z2": 11, "Z3": 5, "Z4": 2, "Z5": 1}
+    assert s["stats"]["hr_zone_tops"] == [130, 155, 175, 188]
+    assert rs.summarize(rows, ftp=200, max_hr=200)["stats"]["hr_zone_tops"] == [120, 140, 160, 180]
+    # broken zones fall back to the max HR shares
+    assert rs.summarize(rows, ftp=200, max_hr=200, hr_zones=[150, 140, 175, 188])["stats"]["hr_zone_tops"] == [120, 140, 160, 180]
+
+
+def test_valid_hr_zones():
+    assert rs.valid_hr_zones([130, 155, 175, 188])
+    for bad in (None, [130, 155, 175], [130, 155, 155, 188], [130, 155, 175, 300], [True, 155, 175, 188], "130"):
+        assert not rs.valid_hr_zones(bad)
