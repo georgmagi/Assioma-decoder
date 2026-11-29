@@ -729,7 +729,7 @@ body:has(#topnav:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto; 
 .zones { display: grid; gap: 7px; }
 .zbar { display: grid; grid-template-columns: 5.2em 1fr 4.2em 3em; align-items: center; gap: 10px; font-size: 13px; }
 .zbar .zl { color: var(--dim); }
-#sum-hrzones .zbar { grid-template-columns: 7.6em 1fr 4.2em 3em; }
+#sum-zones .zbar, #sum-hrzones .zbar, #sum-a1bands .zbar { grid-template-columns: 7.6em 1fr 4.2em 3em; }
 .zbar .zl { white-space: nowrap; }
 .zbar .zl small { margin-left: 4px; font-size: 11px; font-family: var(--num); font-variant-numeric: tabular-nums; }
 .zbar .track { height: 10px; border-radius: var(--r); background: var(--grid); overflow: hidden; }
